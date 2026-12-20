@@ -5,6 +5,8 @@
 **A clean, cross-platform Sudoku game built from a single codebase.**
 
 ![Status](https://img.shields.io/badge/status-work%20in%20progress-orange)
+![Flutter](https://img.shields.io/badge/Flutter-02569B?logo=flutter&logoColor=white)
+![Dart](https://img.shields.io/badge/Dart-0175C2?logo=dart&logoColor=white)
 ![iOS](https://img.shields.io/badge/iOS-planned-lightgrey?logo=apple&logoColor=white)
 ![Android](https://img.shields.io/badge/Android-planned-lightgrey?logo=android&logoColor=white)
 ![Web](https://img.shields.io/badge/Web-planned-lightgrey?logo=googlechrome&logoColor=white)
@@ -16,14 +18,14 @@
 
 ## About
 
-One shared codebase that runs on **iOS, Android, web, and desktop**. This project is a **work in progress**, built to practice:
+One shared [Flutter](https://flutter.dev) codebase that runs on **iOS, Android, web, and desktop**. This project is a **work in progress**, built to practice:
 
 - **Cross-platform development**: one app that feels native on phones, browsers, and computers
 - **Algorithms**: puzzle generation and backtracking search
 - **Testing**: unit tests for the core game logic
 
 > [!NOTE]
-> The app is currently a "Hello, World" web scaffold. The features below are planned and not yet implemented.
+> The app is currently the default Flutter starter. The features below are planned and not yet implemented.
 
 ## Planned features
 
@@ -41,15 +43,39 @@ One shared codebase that runs on **iOS, Android, web, and desktop**. This projec
 
 ## Getting started
 
-The current scaffold has no build step. Open `index.html` in a browser, or serve the folder locally:
+Requires the [Flutter SDK](https://docs.flutter.dev/get-started/install). Run `flutter doctor` to check which platforms your machine can build for.
 
 ```sh
-npx serve .
+flutter pub get
+flutter run -d chrome   # web
+flutter run -d macos    # desktop (use windows or linux on those systems)
+flutter run             # pick from connected devices and simulators
+```
+
+Run the tests:
+
+```sh
+flutter test
+```
+
+## Project structure
+
+```text
+sudoku/
+├── lib/          # App source (Dart)
+├── test/         # Unit and widget tests
+├── android/      # Platform runners
+├── ios/
+├── linux/
+├── macos/
+├── web/
+├── windows/
+└── pubspec.yaml  # Dependencies and app metadata
 ```
 
 ## Roadmap
 
-- [ ] Choose a cross-platform framework
+- [x] Choose a cross-platform framework (Flutter)
 - [ ] Render a 9x9 board
 - [ ] Touch, mouse, and keyboard input
 - [ ] Real-time conflict validation
