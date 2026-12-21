@@ -38,7 +38,7 @@ One shared [Flutter](https://flutter.dev) codebase that runs on **iOS, Android, 
 | **Solver and hints** | Backtracking solver that can complete a puzzle or give a hint |
 | **Pencil marks** | Track candidate numbers in each cell |
 | **Timer and saved progress** | Resume a game on any device |
-| **Themes** | Light and dark modes |
+| **Themes** | Light and dark modes, or follow the system setting |
 | **Unit tests** | Coverage for validation, solver, and generator logic |
 
 ## Getting started
@@ -85,6 +85,6 @@ sudoku/
 - [x] Pencil marks
 - [x] Timer and saved progress on each device
 - [ ] Sync progress across devices
-- [ ] Light and dark themes
+- [x] Light and dark themes
 - [ ] Builds for iOS, Android, web, and desktop
 - [x] Unit tests for validation, solver, and generator

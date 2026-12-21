@@ -9,6 +9,7 @@ import '../storage/game_store.dart';
 import 'format.dart';
 import 'game_controller.dart';
 import 'number_pad.dart';
+import 'settings.dart';
 import 'sudoku_board.dart';
 
 const _digitRowKeys = [
@@ -167,6 +168,7 @@ class _GameScreenState extends State<GameScreen> {
       appBar: AppBar(
         title: const Text('Sudoku'),
         actions: [
+          const ThemeMenuButton(),
           PopupMenuButton<Difficulty>(
             tooltip: 'New game',
             icon: const Icon(Icons.add),
