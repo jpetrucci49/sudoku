@@ -120,6 +120,58 @@ void main() {
     expect(find.byKey(const ValueKey('pad-5')), findsNothing);
   });
 
+  testWidgets('the hint button and H key fill the selected cell', (
+    tester,
+  ) async {
+    await _pumpGame(tester, puzzle);
+
+    await tester.tap(_cell(0, 2));
+    await tester.tap(find.byKey(const ValueKey('pad-hint')));
+    await tester.pump();
+    expect(_cellText(0, 2, '${solution.valueAt(0, 2)}'), findsOneWidget);
+
+    await tester.tap(_cell(0, 3));
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyH);
+    await tester.pump();
+    expect(_cellText(0, 3, '${solution.valueAt(0, 3)}'), findsOneWidget);
+  });
+
+  testWidgets('notes mode adds pencil marks from the pad and keyboard', (
+    tester,
+  ) async {
+    final controller = await _pumpGame(tester, puzzle);
+
+    await tester.tap(_cell(0, 2));
+    await tester.tap(find.byKey(const ValueKey('pad-notes')));
+    await tester.pump();
+    expect(find.text('Notes on'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('pad-1')));
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+    await tester.pump();
+    expect(_cellText(0, 2, '1'), findsOneWidget);
+    expect(_cellText(0, 2, '2'), findsOneWidget);
+    expect(controller.board.isEmptyAt(0, 2), isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+    await tester.pump();
+    expect(find.text('Notes'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit4);
+    await tester.pump();
+    expect(_cellText(0, 2, '4'), findsOneWidget);
+    expect(_cellText(0, 2, '1'), findsNothing);
+  });
+
+  testWidgets('the win message includes hints used', (tester) async {
+    await _pumpGame(tester, solution.withValue(0, 0, 0));
+
+    await tester.tap(find.byKey(const ValueKey('pad-hint')));
+    await tester.pump();
+
+    expect(find.text('Time: 0:00 · Hints: 1'), findsOneWidget);
+  });
+
   testWidgets('shows the elapsed time counting up', (tester) async {
     await _pumpGame(tester, puzzle);
     expect(_elapsedText('0:00'), findsOneWidget);

@@ -33,6 +33,8 @@ class GameController extends ChangeNotifier {
     _conflicts = findConflicts(_board);
     _isWon = isSolved(_board);
     _elapsed.value = saved.elapsed;
+    _hintsUsed = saved.hintsUsed;
+    _pencilMarks = saved.pencilMarks;
   }
 
   static const _autosaveSeconds = 10;
@@ -44,6 +46,9 @@ class GameController extends ChangeNotifier {
   Cell? _selected;
   Set<Cell> _conflicts = const {};
   bool _isWon = false;
+  int _hintsUsed = 0;
+  PencilMarks _pencilMarks = const PencilMarks.empty();
+  bool _notesMode = false;
   final _elapsed = ValueNotifier(Duration.zero);
   Timer? _ticker;
 
@@ -59,8 +64,16 @@ class GameController extends ChangeNotifier {
 
   bool get isWon => _isWon;
 
-  /// Whether the player has entered any values on this puzzle.
-  bool get hasProgress => _board.filledCount > _puzzle.givens.filledCount;
+  int get hintsUsed => _hintsUsed;
+
+  PencilMarks get pencilMarks => _pencilMarks;
+
+  /// Whether [enter] toggles pencil marks instead of placing values.
+  bool get notesMode => _notesMode;
+
+  /// Whether the player has entered any values or notes on this puzzle.
+  bool get hasProgress =>
+      _board.filledCount > _puzzle.givens.filledCount || !_pencilMarks.isEmpty;
 
   /// Time spent on this puzzle while the timer was running. Updates every
   /// second, separately from other changes, so only the clock rebuilds.
@@ -70,8 +83,13 @@ class GameController extends ChangeNotifier {
 
   bool isGiven(int row, int col) => !_puzzle.givens.isEmptyAt(row, col);
 
-  SavedGame toSavedGame() =>
-      SavedGame(puzzle: _puzzle, board: _board, elapsed: _elapsed.value);
+  SavedGame toSavedGame() => SavedGame(
+    puzzle: _puzzle,
+    board: _board,
+    elapsed: _elapsed.value,
+    hintsUsed: _hintsUsed,
+    pencilMarks: _pencilMarks,
+  );
 
   /// Starts or resumes the timer. Does nothing once the puzzle is solved.
   void startTimer() {
@@ -119,14 +137,47 @@ class GameController extends ChangeNotifier {
     );
   }
 
-  /// Places [value] (1-9) in the selected cell. Does nothing if no cell is
-  /// selected, the cell is a given, or the puzzle is already solved.
-  void enter(int value) {
-    RangeError.checkValueInInterval(value, 1, Board.size, 'value');
-    _placeInSelected(value);
+  void toggleNotesMode() {
+    _notesMode = !_notesMode;
+    notifyListeners();
   }
 
-  void erase() => _placeInSelected(Board.emptyCell);
+  /// Places [value] (1-9) in the selected cell, or in notes mode toggles it
+  /// as a pencil mark. Does nothing if no cell is selected, the cell is a
+  /// given, or the puzzle is already solved. Pencil marks only go in empty
+  /// cells.
+  void enter(int value) {
+    RangeError.checkValueInInterval(value, 1, Board.size, 'value');
+    if (_notesMode) {
+      _toggleNoteInSelected(value);
+    } else {
+      _placeInSelected(value);
+    }
+  }
+
+  /// Clears the selected cell's value, or its pencil marks if it is empty.
+  void erase() {
+    final cell = _selected;
+    if (cell == null || !_board.isEmptyAt(cell.row, cell.col)) {
+      _placeInSelected(Board.emptyCell);
+      return;
+    }
+    if (_isWon || _pencilMarks.at(cell.row, cell.col).isEmpty) return;
+    _pencilMarks = _pencilMarks.cleared(cell.row, cell.col);
+    _persist();
+    notifyListeners();
+  }
+
+  /// Fills one cell from the solution and selects it. Uses the selected cell
+  /// if it is empty or wrong; see [findHint] for how other cells are chosen.
+  void hint() {
+    if (_isWon) return;
+    final cell = findHint(_board, _puzzle.solution, preferred: _selected);
+    if (cell == null) return;
+    _selected = cell;
+    _hintsUsed++;
+    _placeInSelected(_puzzle.solution.valueAt(cell.row, cell.col));
+  }
 
   void _placeInSelected(int value) {
     final cell = _selected;
@@ -134,12 +185,25 @@ class GameController extends ChangeNotifier {
     if (_board.valueAt(cell.row, cell.col) == value) return;
 
     _board = _board.withValue(cell.row, cell.col, value);
+    if (value != Board.emptyCell) {
+      _pencilMarks = _pencilMarks.placed(cell.row, cell.col, value);
+    }
     _conflicts = findConflicts(_board);
     _isWon = isSolved(_board);
     if (_isWon) {
       _ticker?.cancel();
       _ticker = null;
     }
+    _persist();
+    notifyListeners();
+  }
+
+  void _toggleNoteInSelected(int digit) {
+    final cell = _selected;
+    if (cell == null || _isWon || !_board.isEmptyAt(cell.row, cell.col)) {
+      return;
+    }
+    _pencilMarks = _pencilMarks.toggled(cell.row, cell.col, digit);
     _persist();
     notifyListeners();
   }
@@ -156,6 +220,8 @@ class GameController extends ChangeNotifier {
     _selected = null;
     _conflicts = const {};
     _isWon = false;
+    _hintsUsed = 0;
+    _pencilMarks = const PencilMarks.empty();
     _elapsed.value = Duration.zero;
   }
 

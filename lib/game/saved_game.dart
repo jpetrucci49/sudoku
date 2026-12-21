@@ -1,4 +1,5 @@
 import 'board.dart';
+import 'pencil_marks.dart';
 import 'puzzle.dart';
 
 /// A game in progress, in a form that can be stored and restored later.
@@ -7,6 +8,8 @@ class SavedGame {
     required this.puzzle,
     required this.board,
     required this.elapsed,
+    this.hintsUsed = 0,
+    this.pencilMarks = const PencilMarks.empty(),
   });
 
   /// Reads a game written by [toJson]. Throws a [FormatException] if the data
@@ -22,6 +25,11 @@ class SavedGame {
           'elapsedSeconds': final int elapsedSeconds,
         }
         when elapsedSeconds >= 0) {
+      // Saves from before hints existed have no count.
+      final hintsUsed = json['hintsUsed'] ?? 0;
+      if (hintsUsed is! int || hintsUsed < 0) {
+        throw const FormatException('Invalid hint count');
+      }
       final difficulty = Difficulty.values.asNameMap()[difficultyName];
       if (difficulty == null) {
         throw FormatException('Unknown difficulty "$difficultyName"');
@@ -42,6 +50,10 @@ class SavedGame {
         ),
         board: board,
         elapsed: Duration(seconds: elapsedSeconds),
+        hintsUsed: hintsUsed,
+        pencilMarks: json.containsKey('pencilMarks')
+            ? PencilMarks.fromJson(json['pencilMarks'])
+            : const PencilMarks.empty(),
       );
     }
     throw const FormatException('Invalid saved game');
@@ -56,6 +68,10 @@ class SavedGame {
 
   final Duration elapsed;
 
+  final int hintsUsed;
+
+  final PencilMarks pencilMarks;
+
   Map<String, Object?> toJson() => {
     'version': _version,
     'difficulty': puzzle.difficulty.name,
@@ -63,5 +79,7 @@ class SavedGame {
     'solution': puzzle.solution.toString(),
     'board': board.toString(),
     'elapsedSeconds': elapsed.inSeconds,
+    'hintsUsed': hintsUsed,
+    'pencilMarks': pencilMarks.toJson(),
   };
 }

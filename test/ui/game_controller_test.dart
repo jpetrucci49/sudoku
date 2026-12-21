@@ -126,6 +126,143 @@ void main() {
     expect(controller.selected, isNull);
   });
 
+  group('hint', () {
+    test('fills the selected empty cell and counts the hint', () {
+      controller.select(0, 2);
+      controller.hint();
+
+      expect(controller.board.valueAt(0, 2), solution.valueAt(0, 2));
+      expect(controller.hintsUsed, 1);
+    });
+
+    test('corrects a wrong entry in the selected cell', () {
+      controller.select(0, 2);
+      controller.enter(1);
+      controller.hint();
+
+      expect(controller.board.valueAt(0, 2), solution.valueAt(0, 2));
+      expect(controller.conflicts, isEmpty);
+    });
+
+    test('picks and selects a cell when none is selected', () {
+      controller.hint();
+
+      final cell = controller.selected!;
+      expect(controller.isGiven(cell.row, cell.col), isFalse);
+      expect(
+        controller.board.valueAt(cell.row, cell.col),
+        solution.valueAt(cell.row, cell.col),
+      );
+    });
+
+    test('can finish the puzzle, then does nothing', () {
+      final controller = _controllerFor(solution.withValue(0, 0, 0));
+      addTearDown(controller.dispose);
+
+      controller.hint();
+      expect(controller.isWon, isTrue);
+      expect(controller.hintsUsed, 1);
+
+      controller.hint();
+      expect(controller.hintsUsed, 1);
+    });
+
+    test('newGame resets the hint count', () {
+      controller.hint();
+      controller.newGame(Difficulty.easy);
+
+      expect(controller.hintsUsed, 0);
+      controller.pauseTimer();
+    });
+  });
+
+  group('notes', () {
+    setUp(() {
+      controller.toggleNotesMode();
+      controller.select(0, 2);
+    });
+
+    test('toggleNotesMode switches what enter does', () {
+      expect(controller.notesMode, isTrue);
+
+      controller.toggleNotesMode();
+      expect(controller.notesMode, isFalse);
+    });
+
+    test('enter toggles pencil marks in an empty cell', () {
+      controller.enter(1);
+      controller.enter(2);
+      expect(controller.pencilMarks.at(0, 2), [1, 2]);
+      expect(controller.board.isEmptyAt(0, 2), isTrue);
+      expect(controller.hasProgress, isTrue);
+
+      controller.enter(1);
+      expect(controller.pencilMarks.at(0, 2), [2]);
+    });
+
+    test('ignores pencil marks on givens and filled cells', () {
+      controller.select(0, 0);
+      controller.enter(1);
+      expect(controller.pencilMarks.isEmpty, isTrue);
+
+      controller.toggleNotesMode();
+      controller.select(0, 2);
+      controller.enter(4);
+      controller.toggleNotesMode();
+      controller.enter(1);
+      expect(controller.pencilMarks.isEmpty, isTrue);
+    });
+
+    test(
+      'placing a value clears matching marks in its row, column, and box',
+      () {
+        controller.enter(4);
+        controller.select(0, 3);
+        controller.enter(4);
+        controller.enter(6);
+        controller.select(8, 0);
+        controller.enter(4);
+
+        controller.toggleNotesMode();
+        controller.select(0, 2);
+        controller.enter(4);
+
+        expect(controller.pencilMarks.at(0, 2), isEmpty);
+        expect(controller.pencilMarks.at(0, 3), [6]);
+        expect(controller.pencilMarks.at(8, 0), [4]);
+      },
+    );
+
+    test('a hint also clears matching marks', () {
+      controller.select(0, 3);
+      controller.enter(4);
+      controller.select(0, 2);
+
+      controller.hint();
+
+      expect(controller.board.valueAt(0, 2), 4);
+      expect(controller.pencilMarks.at(0, 3), isEmpty);
+    });
+
+    test('erase clears marks in an empty cell', () {
+      controller.enter(1);
+      controller.enter(2);
+
+      controller.erase();
+
+      expect(controller.pencilMarks.isEmpty, isTrue);
+    });
+
+    test('newGame clears marks', () {
+      controller.enter(1);
+
+      controller.newGame(Difficulty.easy);
+
+      expect(controller.pencilMarks.isEmpty, isTrue);
+      controller.pauseTimer();
+    });
+  });
+
   group('timer', () {
     // testWidgets runs in a fake-time zone, so tester.pump advances the timer.
     testWidgets('counts seconds while running and stops when paused', (
@@ -204,6 +341,24 @@ void main() {
       expect(store.load()!.board.valueAt(0, 2), 4);
     });
 
+    test('saves pencil marks', () {
+      final controller = savingController(puzzle);
+
+      controller.toggleNotesMode();
+      controller.select(0, 2);
+      controller.enter(4);
+
+      expect(store.load()!.pencilMarks.at(0, 2), [4]);
+    });
+
+    test('saves the hint count', () {
+      final controller = savingController(puzzle);
+
+      controller.hint();
+
+      expect(store.load()!.hintsUsed, 1);
+    });
+
     testWidgets('saves the elapsed time when the timer pauses', (tester) async {
       final controller = savingController(puzzle);
 
@@ -248,6 +403,8 @@ void main() {
         ),
         board: puzzle.withValue(0, 2, 3),
         elapsed: const Duration(minutes: 2),
+        hintsUsed: 3,
+        pencilMarks: const PencilMarks.empty().toggled(0, 3, 6),
       );
 
       final controller = GameController.fromSavedGame(saved);
@@ -256,6 +413,8 @@ void main() {
       expect(controller.board, saved.board);
       expect(controller.puzzle.difficulty, Difficulty.medium);
       expect(controller.elapsed.value, const Duration(minutes: 2));
+      expect(controller.hintsUsed, 3);
+      expect(controller.pencilMarks.at(0, 3), [6]);
       expect(controller.conflicts, {(row: 0, col: 1), (row: 0, col: 2)});
       expect(controller.hasProgress, isTrue);
     });

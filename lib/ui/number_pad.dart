@@ -2,12 +2,23 @@ import 'package:flutter/material.dart';
 
 import '../game/game.dart';
 
-/// Buttons for entering 1-9 and erasing, for touch and mouse input.
+/// Buttons for entering 1-9, notes mode, erasing, and hints, for touch and
+/// mouse input.
 class NumberPad extends StatelessWidget {
-  const NumberPad({super.key, required this.onNumber, required this.onErase});
+  const NumberPad({
+    super.key,
+    required this.notesMode,
+    required this.onNumber,
+    required this.onToggleNotes,
+    required this.onErase,
+    required this.onHint,
+  });
 
+  final bool notesMode;
   final ValueChanged<int> onNumber;
+  final VoidCallback onToggleNotes;
   final VoidCallback onErase;
+  final VoidCallback onHint;
 
   @override
   Widget build(BuildContext context) {
@@ -37,14 +48,92 @@ class NumberPad extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          key: const ValueKey('pad-erase'),
-          onPressed: onErase,
-          icon: const Icon(Icons.backspace_outlined),
-          label: const Text('Erase'),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: _ActionButton(
+                key: const ValueKey('pad-notes'),
+                icon: notesMode ? Icons.edit : Icons.edit_outlined,
+                label: notesMode ? 'Notes on' : 'Notes',
+                selected: notesMode,
+                onPressed: onToggleNotes,
+              ),
+            ),
+            Expanded(
+              child: _ActionButton(
+                key: const ValueKey('pad-erase'),
+                icon: Icons.backspace_outlined,
+                label: 'Erase',
+                onPressed: onErase,
+              ),
+            ),
+            Expanded(
+              child: _ActionButton(
+                key: const ValueKey('pad-hint'),
+                icon: Icons.lightbulb_outline,
+                label: 'Hint',
+                onPressed: onHint,
+              ),
+            ),
+          ],
         ),
       ],
+    );
+  }
+}
+
+/// A compact button with its icon above the label, so several fit in a row
+/// on narrow screens.
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.selected = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Semantics(
+        toggled: selected ? true : null,
+        child: TextButton(
+          onPressed: onPressed,
+          style: TextButton.styleFrom(
+            backgroundColor: selected ? scheme.secondaryContainer : null,
+            foregroundColor: selected
+                ? scheme.onSecondaryContainer
+                : scheme.onSurfaceVariant,
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

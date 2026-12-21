@@ -112,6 +112,10 @@ class _GameScreenState extends State<GameScreen> {
       _controller.enter(digitIndex + 1);
     } else if (_eraseKeys.contains(key)) {
       _controller.erase();
+    } else if (key == LogicalKeyboardKey.keyH) {
+      _controller.hint();
+    } else if (key == LogicalKeyboardKey.keyN) {
+      _controller.toggleNotesMode();
     } else if (key == LogicalKeyboardKey.arrowUp) {
       _controller.moveSelection(-1, 0);
     } else if (key == LogicalKeyboardKey.arrowDown) {
@@ -184,10 +188,11 @@ class _GameScreenState extends State<GameScreen> {
         child: SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) {
-              // Leave room below the board for the label and number pad.
+              // Leave room for the label above the board and the number pad
+              // and actions below it.
               final boardSize = min(
                 constraints.maxWidth - 32,
-                constraints.maxHeight - 200,
+                constraints.maxHeight - 220,
               ).clamp(260.0, 520.0);
               return Center(
                 child: SingleChildScrollView(
@@ -218,13 +223,17 @@ class _GameScreenState extends State<GameScreen> {
                           if (_controller.isWon)
                             _SolvedMessage(
                               time: _controller.elapsed.value,
+                              hintsUsed: _controller.hintsUsed,
                               onPlayAgain: () =>
                                   _newGame(_controller.puzzle.difficulty),
                             )
                           else
                             NumberPad(
+                              notesMode: _controller.notesMode,
                               onNumber: _controller.enter,
+                              onToggleNotes: _controller.toggleNotesMode,
                               onErase: _controller.erase,
+                              onHint: _controller.hint,
                             ),
                         ],
                       ),
@@ -268,9 +277,14 @@ class _ElapsedTime extends StatelessWidget {
 }
 
 class _SolvedMessage extends StatelessWidget {
-  const _SolvedMessage({required this.time, required this.onPlayAgain});
+  const _SolvedMessage({
+    required this.time,
+    required this.hintsUsed,
+    required this.onPlayAgain,
+  });
 
   final Duration time;
+  final int hintsUsed;
   final VoidCallback onPlayAgain;
 
   @override
@@ -281,7 +295,13 @@ class _SolvedMessage extends StatelessWidget {
       children: [
         Text('You solved it!', style: textTheme.headlineSmall),
         const SizedBox(height: 4),
-        Text('Time: ${formatElapsed(time)}', style: textTheme.bodyLarge),
+        Text(
+          [
+            'Time: ${formatElapsed(time)}',
+            if (hintsUsed > 0) 'Hints: $hintsUsed',
+          ].join(' · '),
+          style: textTheme.bodyLarge,
+        ),
         const SizedBox(height: 12),
         FilledButton(onPressed: onPlayAgain, child: const Text('Play again')),
       ],

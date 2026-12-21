@@ -46,6 +46,8 @@ class SudokuBoard extends StatelessWidget {
                               row: row,
                               col: col,
                               value: board.valueAt(row, col),
+                              pencilMarks: controller.pencilMarks.at(row, col),
+                              highlightedDigit: selectedValue,
                               isGiven: controller.isGiven(row, col),
                               isSelected:
                                   selected?.row == row && selected?.col == col,
@@ -87,6 +89,8 @@ class _CellView extends StatelessWidget {
     required this.row,
     required this.col,
     required this.value,
+    required this.pencilMarks,
+    required this.highlightedDigit,
     required this.isGiven,
     required this.isSelected,
     required this.isRelated,
@@ -99,6 +103,13 @@ class _CellView extends StatelessWidget {
   final int row;
   final int col;
   final int value;
+
+  /// Noted digits, shown only while the cell is empty.
+  final List<int> pencilMarks;
+
+  /// The selected cell's value, emphasized among the pencil marks.
+  final int highlightedDigit;
+
   final bool isGiven;
   final bool isSelected;
   final bool isRelated;
@@ -133,12 +144,17 @@ class _CellView extends StatelessWidget {
         ? BorderSide(color: scheme.onSurface, width: 2)
         : BorderSide(color: scheme.outlineVariant);
 
+    final isEmpty = value == Board.emptyCell;
+    final contents = isEmpty
+        ? pencilMarks.isEmpty
+              ? 'empty'
+              : 'notes ${pencilMarks.join(', ')}'
+        : '$value';
+
     return Semantics(
       button: true,
       selected: isSelected,
-      label:
-          'Row ${row + 1}, column ${col + 1}, '
-          '${value == Board.emptyCell ? 'empty' : value}',
+      label: 'Row ${row + 1}, column ${col + 1}, $contents',
       excludeSemantics: true,
       child: GestureDetector(
         onTap: onTap,
@@ -148,15 +164,75 @@ class _CellView extends StatelessWidget {
             border: Border(right: divider(col), bottom: divider(row)),
           ),
           alignment: Alignment.center,
-          child: Text(
-            value == Board.emptyCell ? '' : '$value',
-            style: TextStyle(
-              fontSize: fontSize,
-              color: textColor,
-              fontWeight: isGiven ? FontWeight.w600 : FontWeight.w400,
-            ),
-          ),
+          child: isEmpty
+              ? _PencilMarksView(
+                  digits: pencilMarks,
+                  highlightedDigit: highlightedDigit,
+                  fontSize: fontSize * 0.5,
+                )
+              : Text(
+                  '$value',
+                  style: TextStyle(
+                    fontSize: fontSize,
+                    color: textColor,
+                    fontWeight: isGiven ? FontWeight.w600 : FontWeight.w400,
+                  ),
+                ),
         ),
+      ),
+    );
+  }
+}
+
+/// Noted digits laid out in a 3x3 grid, each in the position of its number
+/// on a phone keypad (1 top-left, 9 bottom-right).
+class _PencilMarksView extends StatelessWidget {
+  const _PencilMarksView({
+    required this.digits,
+    required this.highlightedDigit,
+    required this.fontSize,
+  });
+
+  final List<int> digits;
+  final int highlightedDigit;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    if (digits.isEmpty) return const SizedBox.expand();
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.all(1),
+      child: Column(
+        children: [
+          for (var r = 0; r < Board.boxSize; r++)
+            Expanded(
+              child: Row(
+                children: [
+                  for (var c = 0; c < Board.boxSize; c++)
+                    Expanded(
+                      child: Center(
+                        child: _mark(scheme, r * Board.boxSize + c + 1),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget? _mark(ColorScheme scheme, int digit) {
+    if (!digits.contains(digit)) return null;
+    final highlighted = digit == highlightedDigit;
+    return Text(
+      '$digit',
+      style: TextStyle(
+        fontSize: fontSize,
+        height: 1,
+        color: highlighted ? scheme.primary : scheme.onSurfaceVariant,
+        fontWeight: highlighted ? FontWeight.w700 : FontWeight.w400,
       ),
     );
   }
