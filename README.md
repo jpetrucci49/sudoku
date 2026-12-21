@@ -25,7 +25,7 @@ One shared [Flutter](https://flutter.dev) codebase that runs on **iOS, Android, 
 - **Testing**: unit tests for the core game logic
 
 > [!NOTE]
-> The core game is playable: generated puzzles in three difficulties, touch/mouse/keyboard input, and conflict highlighting. See the roadmap for what's still to come.
+> The core game is playable: generated puzzles in three difficulties, touch/mouse/keyboard input, conflict highlighting, a timer, and saved progress. See the roadmap for what's still to come.
 
 ## Planned features
 
@@ -83,7 +83,8 @@ sudoku/
 - [x] Backtracking solver
 - [ ] Hint system
 - [ ] Pencil marks
-- [ ] Timer and saved progress across devices
+- [x] Timer and saved progress on each device
+- [ ] Sync progress across devices
 - [ ] Light and dark themes
 - [ ] Builds for iOS, Android, web, and desktop
 - [x] Unit tests for validation, solver, and generator

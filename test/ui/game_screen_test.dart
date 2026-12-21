@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sudoku/game/game.dart';
 import 'package:sudoku/main.dart';
+import 'package:sudoku/storage/game_store.dart';
 import 'package:sudoku/ui/game_controller.dart';
 import 'package:sudoku/ui/game_screen.dart';
 
@@ -12,6 +14,12 @@ Finder _cell(int row, int col) => find.byKey(ValueKey('cell-$row-$col'));
 
 Finder _cellText(int row, int col, String text) =>
     find.descendant(of: _cell(row, col), matching: find.text(text));
+
+Finder _elapsedText(String text) => find.descendant(
+  of: find.byKey(const ValueKey('elapsed-time')),
+  matching: find.text(text),
+  matchRoot: true,
+);
 
 Future<GameController> _pumpGame(WidgetTester tester, Board givens) async {
   final controller = GameController.withPuzzle(
@@ -97,15 +105,64 @@ void main() {
     expect(_cellText(0, 3, '6'), findsOneWidget);
   });
 
-  testWidgets('solving the puzzle shows a win message', (tester) async {
+  testWidgets('solving the puzzle shows a win message with the time', (
+    tester,
+  ) async {
     await _pumpGame(tester, solution.withValue(0, 0, 0));
+    await tester.pump(const Duration(seconds: 65));
 
     await tester.tap(_cell(0, 0));
     await tester.tap(find.byKey(const ValueKey('pad-5')));
     await tester.pump();
 
     expect(find.text('You solved it!'), findsOneWidget);
+    expect(find.text('Time: 1:05'), findsOneWidget);
     expect(find.byKey(const ValueKey('pad-5')), findsNothing);
+  });
+
+  testWidgets('shows the elapsed time counting up', (tester) async {
+    await _pumpGame(tester, puzzle);
+    expect(_elapsedText('0:00'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 2));
+    expect(_elapsedText('0:02'), findsOneWidget);
+  });
+
+  testWidgets('pauses the timer while the app is in the background', (
+    tester,
+  ) async {
+    final controller = await _pumpGame(tester, puzzle);
+    await tester.pump(const Duration(seconds: 1));
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump(const Duration(seconds: 5));
+    expect(controller.elapsed.value, const Duration(seconds: 1));
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(seconds: 2));
+    expect(controller.elapsed.value, const Duration(seconds: 3));
+  });
+
+  testWidgets('resumes the saved game from the store', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = GameStore(await SharedPreferences.getInstance());
+    await store.save(
+      SavedGame(
+        puzzle: Puzzle(
+          givens: puzzle,
+          solution: solution,
+          difficulty: Difficulty.medium,
+        ),
+        board: puzzle.withValue(0, 2, 4),
+        elapsed: const Duration(minutes: 2),
+      ),
+    );
+
+    await tester.pumpWidget(SudokuApp(home: GameScreen(store: store)));
+
+    expect(find.text('Medium'), findsOneWidget);
+    expect(_cellText(0, 2, '4'), findsOneWidget);
+    expect(_elapsedText('2:00'), findsOneWidget);
   });
 
   testWidgets('asks before discarding progress for a new game', (tester) async {

@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'storage/game_store.dart';
 import 'ui/game_screen.dart';
 
-void main() {
-  runApp(const SudokuApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final store = GameStore(await SharedPreferences.getInstance());
+  runApp(SudokuApp(home: GameScreen(store: store)));
 }
 
 class SudokuApp extends StatelessWidget {

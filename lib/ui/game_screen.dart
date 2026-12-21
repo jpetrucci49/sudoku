@@ -1,9 +1,12 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../game/game.dart';
+import '../storage/game_store.dart';
+import 'format.dart';
 import 'game_controller.dart';
 import 'number_pad.dart';
 import 'sudoku_board.dart';
@@ -46,22 +49,52 @@ String _difficultyLabel(Difficulty difficulty) => switch (difficulty) {
 };
 
 class GameScreen extends StatefulWidget {
-  const GameScreen({super.key, this.controller});
+  const GameScreen({super.key, this.controller, this.store});
 
-  /// Uses this controller instead of starting a new easy game. The caller
-  /// keeps ownership and must dispose it.
+  /// Uses this controller instead of creating one. The caller keeps ownership
+  /// and must dispose it.
   final GameController? controller;
+
+  /// Where to resume the last game from and save progress to. Ignored when
+  /// [controller] is given.
+  final GameStore? store;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
 }
 
 class _GameScreenState extends State<GameScreen> {
-  late final GameController _controller = widget.controller ?? GameController();
+  late final GameController _controller =
+      widget.controller ?? _createController(widget.store);
   final _focusNode = FocusNode(debugLabel: 'game');
+  late final AppLifecycleListener _lifecycleListener;
+
+  static GameController _createController(GameStore? store) {
+    final saved = store?.load();
+    return saved == null
+        ? GameController(store: store)
+        : GameController.fromSavedGame(saved, store: store);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.startTimer();
+    _lifecycleListener = AppLifecycleListener(
+      onStateChange: (state) {
+        if (state == AppLifecycleState.resumed) {
+          _controller.startTimer();
+        } else {
+          _controller.pauseTimer();
+        }
+      },
+    );
+  }
 
   @override
   void dispose() {
+    _lifecycleListener.dispose();
+    _controller.pauseTimer();
     if (widget.controller == null) _controller.dispose();
     _focusNode.dispose();
     super.dispose();
@@ -166,9 +199,15 @@ class _GameScreenState extends State<GameScreen> {
                       builder: (context, _) => Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            _difficultyLabel(_controller.puzzle.difficulty),
-                            style: textTheme.titleMedium,
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                _difficultyLabel(_controller.puzzle.difficulty),
+                                style: textTheme.titleMedium,
+                              ),
+                              _ElapsedTime(elapsed: _controller.elapsed),
+                            ],
                           ),
                           const SizedBox(height: 12),
                           SudokuBoard(
@@ -178,6 +217,7 @@ class _GameScreenState extends State<GameScreen> {
                           const SizedBox(height: 16),
                           if (_controller.isWon)
                             _SolvedMessage(
+                              time: _controller.elapsed.value,
                               onPlayAgain: () =>
                                   _newGame(_controller.puzzle.difficulty),
                             )
@@ -200,20 +240,48 @@ class _GameScreenState extends State<GameScreen> {
   }
 }
 
-class _SolvedMessage extends StatelessWidget {
-  const _SolvedMessage({required this.onPlayAgain});
+class _ElapsedTime extends StatelessWidget {
+  const _ElapsedTime({required this.elapsed});
 
+  final ValueListenable<Duration> elapsed;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.titleMedium
+        ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.timer_outlined, size: 18),
+        const SizedBox(width: 4),
+        ValueListenableBuilder(
+          valueListenable: elapsed,
+          builder: (context, value, _) => Text(
+            formatElapsed(value),
+            key: const ValueKey('elapsed-time'),
+            style: style,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SolvedMessage extends StatelessWidget {
+  const _SolvedMessage({required this.time, required this.onPlayAgain});
+
+  final Duration time;
   final VoidCallback onPlayAgain;
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          'You solved it!',
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
+        Text('You solved it!', style: textTheme.headlineSmall),
+        const SizedBox(height: 4),
+        Text('Time: ${formatElapsed(time)}', style: textTheme.bodyLarge),
         const SizedBox(height: 12),
         FilledButton(onPressed: onPlayAgain, child: const Text('Play again')),
       ],
