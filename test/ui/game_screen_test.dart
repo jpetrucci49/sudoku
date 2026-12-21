@@ -1,0 +1,135 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sudoku/game/game.dart';
+import 'package:sudoku/main.dart';
+import 'package:sudoku/ui/game_controller.dart';
+import 'package:sudoku/ui/game_screen.dart';
+
+import '../game/fixtures.dart';
+
+Finder _cell(int row, int col) => find.byKey(ValueKey('cell-$row-$col'));
+
+Finder _cellText(int row, int col, String text) =>
+    find.descendant(of: _cell(row, col), matching: find.text(text));
+
+Future<GameController> _pumpGame(WidgetTester tester, Board givens) async {
+  final controller = GameController.withPuzzle(
+    Puzzle(givens: givens, solution: solution, difficulty: Difficulty.easy),
+  );
+  addTearDown(controller.dispose);
+  await tester.pumpWidget(SudokuApp(home: GameScreen(controller: controller)));
+  return controller;
+}
+
+void main() {
+  testWidgets('starts a new game with a full board and number pad', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const SudokuApp());
+
+    expect(find.text('Easy'), findsOneWidget);
+    for (var row = 0; row < Board.size; row++) {
+      for (var col = 0; col < Board.size; col++) {
+        expect(_cell(row, col), findsOneWidget);
+      }
+    }
+    for (var digit = 1; digit <= Board.size; digit++) {
+      expect(find.byKey(ValueKey('pad-$digit')), findsOneWidget);
+    }
+  });
+
+  for (final size in [const Size(360, 640), const Size(640, 360)]) {
+    testWidgets('fits a ${size.width.toInt()}x${size.height.toInt()} screen', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await _pumpGame(tester, puzzle);
+
+      expect(tester.takeException(), isNull);
+      expect(_cell(8, 8), findsOneWidget);
+    });
+  }
+
+  testWidgets('shows the givens', (tester) async {
+    await _pumpGame(tester, puzzle);
+
+    expect(_cellText(0, 0, '5'), findsOneWidget);
+    expect(_cellText(8, 8, '9'), findsOneWidget);
+  });
+
+  testWidgets('tapping a cell and a number pad button enters the value', (
+    tester,
+  ) async {
+    await _pumpGame(tester, puzzle);
+
+    await tester.tap(_cell(0, 2));
+    await tester.tap(find.byKey(const ValueKey('pad-4')));
+    await tester.pump();
+    expect(_cellText(0, 2, '4'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('pad-erase')));
+    await tester.pump();
+    expect(_cellText(0, 2, '4'), findsNothing);
+  });
+
+  testWidgets('the keyboard enters, erases, and moves the selection', (
+    tester,
+  ) async {
+    final controller = await _pumpGame(tester, puzzle);
+
+    await tester.tap(_cell(0, 2));
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit4);
+    await tester.pump();
+    expect(_cellText(0, 2, '4'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await tester.pump();
+    expect(_cellText(0, 2, '4'), findsNothing);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyEvent(LogicalKeyboardKey.numpad6);
+    await tester.pump();
+    expect(controller.selected, (row: 0, col: 3));
+    expect(_cellText(0, 3, '6'), findsOneWidget);
+  });
+
+  testWidgets('solving the puzzle shows a win message', (tester) async {
+    await _pumpGame(tester, solution.withValue(0, 0, 0));
+
+    await tester.tap(_cell(0, 0));
+    await tester.tap(find.byKey(const ValueKey('pad-5')));
+    await tester.pump();
+
+    expect(find.text('You solved it!'), findsOneWidget);
+    expect(find.byKey(const ValueKey('pad-5')), findsNothing);
+  });
+
+  testWidgets('asks before discarding progress for a new game', (tester) async {
+    final controller = await _pumpGame(tester, puzzle);
+    await tester.tap(_cell(0, 2));
+    await tester.tap(find.byKey(const ValueKey('pad-4')));
+
+    await tester.tap(find.byTooltip('New game'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hard'));
+    await tester.pumpAndSettle();
+    expect(find.text('Start a new game?'), findsOneWidget);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(controller.board.valueAt(0, 2), 4);
+
+    await tester.tap(find.byTooltip('New game'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hard'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'New game'));
+    await tester.pumpAndSettle();
+    expect(controller.puzzle.difficulty, Difficulty.hard);
+    expect(find.text('Hard'), findsOneWidget);
+  });
+}

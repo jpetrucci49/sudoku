@@ -25,7 +25,7 @@ One shared [Flutter](https://flutter.dev) codebase that runs on **iOS, Android, 
 - **Testing**: unit tests for the core game logic
 
 > [!NOTE]
-> The app is currently the default Flutter starter. The features below are planned and not yet implemented.
+> The core game is playable: generated puzzles in three difficulties, touch/mouse/keyboard input, and conflict highlighting. See the roadmap for what's still to come.
 
 ## Planned features
 
@@ -76,13 +76,14 @@ sudoku/
 ## Roadmap
 
 - [x] Choose a cross-platform framework (Flutter)
-- [ ] Render a 9x9 board
-- [ ] Touch, mouse, and keyboard input
-- [ ] Real-time conflict validation
-- [ ] Puzzle generation with difficulty levels
-- [ ] Backtracking solver and hint system
+- [x] Render a 9x9 board
+- [x] Touch, mouse, and keyboard input
+- [x] Real-time conflict validation
+- [x] Puzzle generation with difficulty levels
+- [x] Backtracking solver
+- [ ] Hint system
 - [ ] Pencil marks
 - [ ] Timer and saved progress across devices
 - [ ] Light and dark themes
 - [ ] Builds for iOS, Android, web, and desktop
-- [ ] Unit tests for validation, solver, and generator
+- [x] Unit tests for validation, solver, and generator
