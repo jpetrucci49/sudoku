@@ -117,6 +117,8 @@ class _GameScreenState extends State<GameScreen> {
       _controller.hint();
     } else if (key == LogicalKeyboardKey.keyN) {
       _controller.toggleNotesMode();
+    } else if (key == LogicalKeyboardKey.keyP) {
+      _controller.togglePause();
     } else if (key == LogicalKeyboardKey.arrowUp) {
       _controller.moveSelection(-1, 0);
     } else if (key == LogicalKeyboardKey.arrowDown) {
@@ -213,14 +215,36 @@ class _GameScreenState extends State<GameScreen> {
                                 _difficultyLabel(_controller.puzzle.difficulty),
                                 style: textTheme.titleMedium,
                               ),
-                              _ElapsedTime(elapsed: _controller.elapsed),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _ElapsedTime(elapsed: _controller.elapsed),
+                                  if (!_controller.isWon)
+                                    IconButton(
+                                      key: const ValueKey('pause-button'),
+                                      tooltip: _controller.isPaused
+                                          ? 'Resume'
+                                          : 'Pause',
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: _controller.togglePause,
+                                      icon: Icon(
+                                        _controller.isPaused
+                                            ? Icons.play_arrow
+                                            : Icons.pause,
+                                      ),
+                                    ),
+                                ],
+                              ),
                             ],
                           ),
                           const SizedBox(height: 12),
-                          SudokuBoard(
-                            controller: _controller,
-                            onCellTap: _selectCell,
-                          ),
+                          if (_controller.isPaused)
+                            _PausedBoard(onResume: _controller.resume)
+                          else
+                            SudokuBoard(
+                              controller: _controller,
+                              onCellTap: _selectCell,
+                            ),
                           const SizedBox(height: 16),
                           if (_controller.isWon)
                             _SolvedMessage(
@@ -231,6 +255,7 @@ class _GameScreenState extends State<GameScreen> {
                             )
                           else
                             NumberPad(
+                              enabled: !_controller.isPaused,
                               notesMode: _controller.notesMode,
                               onNumber: _controller.enter,
                               onToggleNotes: _controller.toggleNotesMode,
@@ -244,6 +269,42 @@ class _GameScreenState extends State<GameScreen> {
                 ),
               );
             },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Stands in for the board while paused, at the same size, so the puzzle
+/// can't be studied with the clock stopped.
+class _PausedBoard extends StatelessWidget {
+  const _PausedBoard({required this.onResume});
+
+  final VoidCallback onResume;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AspectRatio(
+      aspectRatio: 1,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest,
+          border: Border.all(color: theme.colorScheme.onSurface, width: 2),
+        ),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Paused', style: theme.textTheme.headlineSmall),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: onResume,
+                icon: const Icon(Icons.play_arrow),
+                label: const Text('Resume'),
+              ),
+            ],
           ),
         ),
       ),

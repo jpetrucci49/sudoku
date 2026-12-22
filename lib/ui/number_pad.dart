@@ -7,6 +7,7 @@ import '../game/game.dart';
 class NumberPad extends StatelessWidget {
   const NumberPad({
     super.key,
+    this.enabled = true,
     required this.notesMode,
     required this.onNumber,
     required this.onToggleNotes,
@@ -14,6 +15,8 @@ class NumberPad extends StatelessWidget {
     required this.onHint,
   });
 
+  /// When false, every button is shown disabled.
+  final bool enabled;
   final bool notesMode;
   final ValueChanged<int> onNumber;
   final VoidCallback onToggleNotes;
@@ -34,7 +37,7 @@ class NumberPad extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 2),
                   child: FilledButton.tonal(
                     key: ValueKey('pad-$digit'),
-                    onPressed: () => onNumber(digit),
+                    onPressed: enabled ? () => onNumber(digit) : null,
                     style: FilledButton.styleFrom(
                       padding: EdgeInsets.zero,
                       minimumSize: const Size(0, 52),
@@ -57,7 +60,7 @@ class NumberPad extends StatelessWidget {
                 icon: notesMode ? Icons.edit : Icons.edit_outlined,
                 label: notesMode ? 'Notes on' : 'Notes',
                 selected: notesMode,
-                onPressed: onToggleNotes,
+                onPressed: enabled ? onToggleNotes : null,
               ),
             ),
             Expanded(
@@ -65,7 +68,7 @@ class NumberPad extends StatelessWidget {
                 key: const ValueKey('pad-erase'),
                 icon: Icons.backspace_outlined,
                 label: 'Erase',
-                onPressed: onErase,
+                onPressed: enabled ? onErase : null,
               ),
             ),
             Expanded(
@@ -73,7 +76,7 @@ class NumberPad extends StatelessWidget {
                 key: const ValueKey('pad-hint'),
                 icon: Icons.lightbulb_outline,
                 label: 'Hint',
-                onPressed: onHint,
+                onPressed: enabled ? onHint : null,
               ),
             ),
           ],
@@ -96,7 +99,7 @@ class _ActionButton extends StatelessWidget {
 
   final IconData icon;
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final bool selected;
 
   @override

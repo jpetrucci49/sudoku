@@ -49,6 +49,7 @@ class GameController extends ChangeNotifier {
   int _hintsUsed = 0;
   PencilMarks _pencilMarks = const PencilMarks.empty();
   bool _notesMode = false;
+  bool _isPaused = false;
   final _elapsed = ValueNotifier(Duration.zero);
   Timer? _ticker;
 
@@ -63,6 +64,10 @@ class GameController extends ChangeNotifier {
   Set<Cell> get conflicts => _conflicts;
 
   bool get isWon => _isWon;
+
+  /// Whether the player paused the game. The board is hidden and moves are
+  /// ignored until [resume].
+  bool get isPaused => _isPaused;
 
   int get hintsUsed => _hintsUsed;
 
@@ -91,9 +96,10 @@ class GameController extends ChangeNotifier {
     pencilMarks: _pencilMarks,
   );
 
-  /// Starts or resumes the timer. Does nothing once the puzzle is solved.
+  /// Starts or resumes the timer. Does nothing while the player has paused
+  /// or once the puzzle is solved.
   void startTimer() {
-    if (_isWon || _ticker != null) return;
+    if (_isWon || _isPaused || _ticker != null) return;
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       _elapsed.value += const Duration(seconds: 1);
       // Some exits, like closing a browser tab, skip the pause that would
@@ -110,6 +116,25 @@ class GameController extends ChangeNotifier {
     _persist();
   }
 
+  /// Stops the timer and locks the board until [resume]. Unlike [pauseTimer],
+  /// which follows the app going to the background, this is the player's
+  /// choice and holds until they resume.
+  void pause() {
+    if (_isWon || _isPaused) return;
+    _isPaused = true;
+    pauseTimer();
+    notifyListeners();
+  }
+
+  void resume() {
+    if (!_isPaused) return;
+    _isPaused = false;
+    startTimer();
+    notifyListeners();
+  }
+
+  void togglePause() => _isPaused ? resume() : pause();
+
   /// Replaces the current game with a new puzzle and restarts the timer.
   void newGame(Difficulty difficulty) {
     _start(generatePuzzle(difficulty, random: _random));
@@ -119,6 +144,7 @@ class GameController extends ChangeNotifier {
   }
 
   void select(int row, int col) {
+    if (_isPaused) return;
     _selected = (row: row, col: col);
     notifyListeners();
   }
@@ -126,6 +152,7 @@ class GameController extends ChangeNotifier {
   /// Moves the selection by the given offsets, stopping at the board edges.
   /// Selects the top-left cell if nothing is selected yet.
   void moveSelection(int rowDelta, int colDelta) {
+    if (_isPaused) return;
     final current = _selected;
     if (current == null) {
       select(0, 0);
@@ -144,7 +171,7 @@ class GameController extends ChangeNotifier {
 
   /// Places [value] (1-9) in the selected cell, or in notes mode toggles it
   /// as a pencil mark. Does nothing if no cell is selected, the cell is a
-  /// given, or the puzzle is already solved. Pencil marks only go in empty
+  /// given, or the game is paused or solved. Pencil marks only go in empty
   /// cells.
   void enter(int value) {
     RangeError.checkValueInInterval(value, 1, Board.size, 'value');
@@ -162,7 +189,7 @@ class GameController extends ChangeNotifier {
       _placeInSelected(Board.emptyCell);
       return;
     }
-    if (_isWon || _pencilMarks.at(cell.row, cell.col).isEmpty) return;
+    if (_isLocked || _pencilMarks.at(cell.row, cell.col).isEmpty) return;
     _pencilMarks = _pencilMarks.cleared(cell.row, cell.col);
     _persist();
     notifyListeners();
@@ -171,7 +198,7 @@ class GameController extends ChangeNotifier {
   /// Fills one cell from the solution and selects it. Uses the selected cell
   /// if it is empty or wrong; see [findHint] for how other cells are chosen.
   void hint() {
-    if (_isWon) return;
+    if (_isLocked) return;
     final cell = findHint(_board, _puzzle.solution, preferred: _selected);
     if (cell == null) return;
     _selected = cell;
@@ -179,9 +206,12 @@ class GameController extends ChangeNotifier {
     _placeInSelected(_puzzle.solution.valueAt(cell.row, cell.col));
   }
 
+  /// Whether moves are currently ignored.
+  bool get _isLocked => _isWon || _isPaused;
+
   void _placeInSelected(int value) {
     final cell = _selected;
-    if (cell == null || _isWon || isGiven(cell.row, cell.col)) return;
+    if (cell == null || _isLocked || isGiven(cell.row, cell.col)) return;
     if (_board.valueAt(cell.row, cell.col) == value) return;
 
     _board = _board.withValue(cell.row, cell.col, value);
@@ -200,7 +230,7 @@ class GameController extends ChangeNotifier {
 
   void _toggleNoteInSelected(int digit) {
     final cell = _selected;
-    if (cell == null || _isWon || !_board.isEmptyAt(cell.row, cell.col)) {
+    if (cell == null || _isLocked || !_board.isEmptyAt(cell.row, cell.col)) {
       return;
     }
     _pencilMarks = _pencilMarks.toggled(cell.row, cell.col, digit);
@@ -220,6 +250,7 @@ class GameController extends ChangeNotifier {
     _selected = null;
     _conflicts = const {};
     _isWon = false;
+    _isPaused = false;
     _hintsUsed = 0;
     _pencilMarks = const PencilMarks.empty();
     _elapsed.value = Duration.zero;

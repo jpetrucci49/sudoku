@@ -263,6 +263,72 @@ void main() {
     });
   });
 
+  group('pause', () {
+    testWidgets('stops the timer until resumed', (tester) async {
+      final controller = _controllerFor(puzzle);
+      addTearDown(controller.dispose);
+      controller.startTimer();
+      await tester.pump(const Duration(seconds: 2));
+
+      controller.pause();
+      expect(controller.isPaused, isTrue);
+      await tester.pump(const Duration(seconds: 5));
+      expect(controller.elapsed.value, const Duration(seconds: 2));
+
+      // Returning from the background must not undo the player's pause.
+      controller.startTimer();
+      expect(controller.isTimerRunning, isFalse);
+
+      controller.resume();
+      await tester.pump(const Duration(seconds: 1));
+      expect(controller.elapsed.value, const Duration(seconds: 3));
+      controller.pauseTimer();
+    });
+
+    test('ignores moves while paused', () {
+      controller.select(0, 2);
+      controller.pause();
+
+      controller.enter(4);
+      controller.hint();
+      controller.select(1, 1);
+      controller.moveSelection(1, 0);
+
+      expect(controller.board, puzzle);
+      expect(controller.hintsUsed, 0);
+      expect(controller.selected, (row: 0, col: 2));
+    });
+
+    test('togglePause switches between paused and running', () {
+      controller.togglePause();
+      expect(controller.isPaused, isTrue);
+
+      controller.togglePause();
+      expect(controller.isPaused, isFalse);
+      controller.pauseTimer();
+    });
+
+    test('does nothing once the puzzle is solved', () {
+      final controller = _controllerFor(solution.withValue(0, 0, 0));
+      addTearDown(controller.dispose);
+      controller.hint();
+
+      controller.pause();
+
+      expect(controller.isPaused, isFalse);
+    });
+
+    test('newGame clears the pause', () {
+      controller.pause();
+
+      controller.newGame(Difficulty.easy);
+
+      expect(controller.isPaused, isFalse);
+      expect(controller.isTimerRunning, isTrue);
+      controller.pauseTimer();
+    });
+  });
+
   group('timer', () {
     // testWidgets runs in a fake-time zone, so tester.pump advances the timer.
     testWidgets('counts seconds while running and stops when paused', (

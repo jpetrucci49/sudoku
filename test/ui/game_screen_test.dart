@@ -163,6 +163,42 @@ void main() {
     expect(_cellText(0, 2, '1'), findsNothing);
   });
 
+  testWidgets('pausing hides the board and stops the clock', (tester) async {
+    final controller = await _pumpGame(tester, puzzle);
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.tap(find.byTooltip('Pause'));
+    await tester.pump();
+    expect(find.text('Paused'), findsOneWidget);
+    expect(_cell(0, 0), findsNothing);
+    final padButton = tester.widget<FilledButton>(
+      find.byKey(const ValueKey('pad-1')),
+    );
+    expect(padButton.onPressed, isNull);
+
+    await tester.pump(const Duration(seconds: 5));
+    expect(_elapsedText('0:01'), findsOneWidget);
+
+    await tester.tap(find.text('Resume'));
+    await tester.pump();
+    expect(find.text('Paused'), findsNothing);
+    expect(_cell(0, 0), findsOneWidget);
+    expect(controller.isTimerRunning, isTrue);
+  });
+
+  testWidgets('the P key toggles pause', (tester) async {
+    final controller = await _pumpGame(tester, puzzle);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyP);
+    await tester.pump();
+    expect(controller.isPaused, isTrue);
+    expect(find.byTooltip('Resume'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyP);
+    await tester.pump();
+    expect(controller.isPaused, isFalse);
+  });
+
   testWidgets('the win message includes hints used', (tester) async {
     await _pumpGame(tester, solution.withValue(0, 0, 0));
 
