@@ -83,6 +83,9 @@ class SavedGame {
 
   final PencilMarks pencilMarks;
 
+  /// Whether the player has entered any values or notes.
+  bool get hasProgress => board != puzzle.givens || !pencilMarks.isEmpty;
+
   Map<String, Object?> toJson() => {
     'version': _version,
     'difficulty': puzzle.difficulty.name,

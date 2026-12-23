@@ -263,6 +263,44 @@ void main() {
     });
   });
 
+  group('loadSavedGame', () {
+    final synced = SavedGame(
+      puzzle: Puzzle(
+        givens: puzzle,
+        solution: solution,
+        difficulty: Difficulty.hard,
+      ),
+      board: puzzle.withValue(0, 2, 4),
+      elapsed: const Duration(minutes: 5),
+      mistakes: 2,
+    );
+
+    test('switches to the saved game and clears the history', () {
+      controller.select(0, 3);
+      controller.enter(6);
+
+      controller.loadSavedGame(synced);
+
+      expect(controller.board, synced.board);
+      expect(controller.puzzle.difficulty, Difficulty.hard);
+      expect(controller.elapsed.value, const Duration(minutes: 5));
+      expect(controller.mistakes, 2);
+      expect(controller.canUndo, isFalse);
+      expect(notifications, greaterThan(0));
+    });
+
+    test('keeps the timer running and the game paused as they were', () {
+      controller.startTimer();
+      controller.loadSavedGame(synced);
+      expect(controller.isTimerRunning, isTrue);
+
+      controller.pause();
+      controller.loadSavedGame(synced);
+      expect(controller.isPaused, isTrue);
+      expect(controller.isTimerRunning, isFalse);
+    });
+  });
+
   group('undo and redo', () {
     test('start with nothing to undo or redo', () {
       expect(controller.canUndo, isFalse);

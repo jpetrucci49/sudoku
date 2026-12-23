@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -6,11 +7,13 @@ import 'package:flutter/services.dart';
 
 import '../game/game.dart';
 import '../storage/game_store.dart';
+import '../sync/sync_controller.dart';
 import 'format.dart';
 import 'game_controller.dart';
 import 'number_pad.dart';
 import 'settings.dart';
 import 'sudoku_board.dart';
+import 'sync.dart';
 
 const _digitRowKeys = [
   LogicalKeyboardKey.digit1,
@@ -69,6 +72,8 @@ class _GameScreenState extends State<GameScreen> {
       widget.controller ?? _createController(widget.store);
   final _focusNode = FocusNode(debugLabel: 'game');
   late final AppLifecycleListener _lifecycleListener;
+  SyncController? _sync;
+  StreamSubscription<SavedGame?>? _remoteGames;
 
   static GameController _createController(GameStore? store) {
     final saved = store?.load();
@@ -93,7 +98,32 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final sync = SyncScope.maybeOf(context, listen: false);
+    if (sync != _sync) {
+      unawaited(_remoteGames?.cancel());
+      _sync = sync;
+      _remoteGames = sync?.remoteGames.listen(_onRemoteGame);
+    }
+  }
+
+  /// Switches to the game synced from another device, or starts a new one if
+  /// it was finished there.
+  void _onRemoteGame(SavedGame? game) {
+    if (game == null) {
+      _controller.newGame(_controller.puzzle.difficulty);
+      return;
+    }
+    _controller.loadSavedGame(game);
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      const SnackBar(content: Text('Picked up your game from another device.')),
+    );
+  }
+
+  @override
   void dispose() {
+    unawaited(_remoteGames?.cancel());
     _lifecycleListener.dispose();
     _controller.pauseTimer();
     if (widget.controller == null) _controller.dispose();
@@ -184,6 +214,7 @@ class _GameScreenState extends State<GameScreen> {
       appBar: AppBar(
         title: const Text('Sudoku'),
         actions: [
+          const SyncButton(),
           const ThemeMenuButton(),
           PopupMenuButton<Difficulty>(
             tooltip: 'New game',

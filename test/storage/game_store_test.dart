@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sudoku/game/game.dart';
 import 'package:sudoku/storage/game_store.dart';
+import 'package:sudoku/sync/progress.dart';
 
 import '../game/fixtures.dart';
 
@@ -64,6 +65,54 @@ void main() {
     await store.clear();
 
     expect(store.bestTime(Difficulty.medium), const Duration(minutes: 4));
+  });
+
+  test('local changes are timestamped and notify listeners', () async {
+    final store = await _storeWith({});
+    var notifications = 0;
+    store.addListener(() => notifications++);
+    final before = DateTime.now().subtract(const Duration(seconds: 1));
+
+    await store.save(saved);
+    expect(store.progress.game!.board, saved.board);
+    expect(store.progress.gameUpdatedAt.isAfter(before), isTrue);
+
+    await store.saveBestTime(Difficulty.easy, const Duration(seconds: 70));
+    await store.clear();
+
+    expect(notifications, 3);
+    expect(store.progress.game, isNull);
+    expect(store.progress.gameUpdatedAt.isAfter(before), isTrue);
+    expect(store.progress.bestTimes, {
+      Difficulty.easy: const Duration(seconds: 70),
+    });
+  });
+
+  test('applyProgress writes synced data without notifying', () async {
+    final store = await _storeWith({});
+    var notifications = 0;
+    store.addListener(() => notifications++);
+    final updatedAt = DateTime.utc(2026, 3, 4, 5, 6, 7);
+
+    await store.applyProgress(
+      Progress(
+        game: saved,
+        gameUpdatedAt: updatedAt,
+        bestTimes: const {Difficulty.hard: Duration(minutes: 9)},
+      ),
+    );
+
+    expect(notifications, 0);
+    expect(store.load()!.board, saved.board);
+    expect(store.progress.gameUpdatedAt, updatedAt);
+    expect(store.bestTime(Difficulty.hard), const Duration(minutes: 9));
+  });
+
+  test('progress reports the epoch for a game never timestamped', () async {
+    final store = await _storeWith({});
+
+    expect(store.progress.game, isNull);
+    expect(store.progress.gameUpdatedAt, DateTime.utc(1970));
   });
 
   test('load ignores data it cannot read', () async {

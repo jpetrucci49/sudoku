@@ -25,7 +25,7 @@ One shared [Flutter](https://flutter.dev) codebase that runs on **iOS, Android, 
 - **Testing**: unit tests for the core game logic
 
 > [!NOTE]
-> The core game is playable: generated puzzles in three difficulties, touch/mouse/keyboard input, conflict highlighting, pencil marks, hints, undo/redo, a mistake counter, a timer with pause, best times, and saved progress. See the roadmap for what's still to come.
+> The core game is playable: generated puzzles in three difficulties, touch/mouse/keyboard input, conflict highlighting, pencil marks, hints, undo/redo, a mistake counter, a timer with pause, best times, saved progress, and optional sync across devices. See the roadmap for what's still to come.
 
 ## Planned features
 
@@ -57,6 +57,20 @@ Run the tests:
 
 ```sh
 flutter test
+```
+
+### Cross-device sync (optional)
+
+Signed-in players sync their game in progress and best times through [Supabase](https://supabase.com), using an emailed sign-in code. Without Supabase settings the app runs offline only and hides the sync button.
+
+1. Create a Supabase project, then run [`supabase/schema.sql`](supabase/schema.sql) in its SQL editor.
+2. Under **Authentication → Emails → Templates**, include `{{ .Token }}` in both the **Confirm signup** and **Magic Link** emails so they contain the sign-in code. New players get the first, returning players the second.
+3. Copy [`supabase.json.example`](supabase.json.example) to `supabase.json` (ignored by git) and fill in the project URL and publishable key from **Project Settings → API Keys**.
+4. Pass the settings when running or building:
+
+```sh
+flutter run -d chrome --dart-define-from-file=supabase.json
+flutter build apk --dart-define-from-file=supabase.json
 ```
 
 ### App icon and launch screen
@@ -102,6 +116,7 @@ sudoku/
 ├── test/         # Unit and widget tests
 ├── assets/icon/  # App icon and launch screen images
 ├── tool/         # Scripts, such as the icon generator
+├── supabase/     # Database schema for sync
 ├── android/      # Platform runners
 ├── ios/
 ├── linux/
@@ -124,6 +139,8 @@ sudoku/
 - [x] Timer and saved progress on each device
 - [x] Undo/redo, mistake counter, and best times
 - [ ] Sync progress across devices
+  - [x] Email sign-in and sync through Supabase
+  - [ ] Hosted Supabase project for release builds
 - [x] Light and dark themes
 - [ ] Builds for iOS, Android, web, and desktop
   - [x] Android and web

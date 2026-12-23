@@ -29,14 +29,7 @@ class GameController extends ChangeNotifier {
 
   GameController.fromSavedGame(SavedGame saved, {this._store, Random? random})
     : _random = random ?? Random() {
-    _start(saved.puzzle);
-    _board = saved.board;
-    _conflicts = findConflicts(_board);
-    _isWon = isSolved(_board);
-    _elapsed.value = saved.elapsed;
-    _hintsUsed = saved.hintsUsed;
-    _mistakes = saved.mistakes;
-    _pencilMarks = saved.pencilMarks;
+    _restoreSavedGame(saved);
   }
 
   static const _autosaveSeconds = 10;
@@ -162,6 +155,16 @@ class GameController extends ChangeNotifier {
     _start(generatePuzzle(difficulty, random: _random));
     _persist();
     startTimer();
+    notifyListeners();
+  }
+
+  /// Switches to [saved], such as a newer game synced from another device.
+  /// Keeps the timer and pause state as they were, and doesn't save, since
+  /// [saved] already came from storage.
+  void loadSavedGame(SavedGame saved) {
+    final wasPaused = _isPaused;
+    _restoreSavedGame(saved);
+    _isPaused = wasPaused && !_isWon;
     notifyListeners();
   }
 
@@ -306,6 +309,21 @@ class GameController extends ChangeNotifier {
     final store = _store;
     if (store == null) return;
     unawaited(_isWon ? store.clear() : store.save(toSavedGame()));
+  }
+
+  void _restoreSavedGame(SavedGame saved) {
+    _start(saved.puzzle);
+    _board = saved.board;
+    _conflicts = findConflicts(_board);
+    _isWon = isSolved(_board);
+    if (_isWon) {
+      _ticker?.cancel();
+      _ticker = null;
+    }
+    _elapsed.value = saved.elapsed;
+    _hintsUsed = saved.hintsUsed;
+    _mistakes = saved.mistakes;
+    _pencilMarks = saved.pencilMarks;
   }
 
   void _start(Puzzle puzzle) {
