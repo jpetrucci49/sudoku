@@ -7,10 +7,10 @@
 ![Status](https://img.shields.io/badge/status-work%20in%20progress-orange)
 ![Flutter](https://img.shields.io/badge/Flutter-02569B?logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-0175C2?logo=dart&logoColor=white)
-![iOS](https://img.shields.io/badge/iOS-planned-lightgrey?logo=apple&logoColor=white)
+![iOS](https://img.shields.io/badge/iOS-working-brightgreen?logo=apple&logoColor=white)
 ![Android](https://img.shields.io/badge/Android-working-brightgreen?logo=android&logoColor=white)
 ![Web](https://img.shields.io/badge/Web-working-brightgreen?logo=googlechrome&logoColor=white)
-![Desktop](https://img.shields.io/badge/Desktop-planned-lightgrey?logo=windowsterminal&logoColor=white)
+![Desktop](https://img.shields.io/badge/Desktop-macOS%20working-yellowgreen?logo=windowsterminal&logoColor=white)
 
 </div>
 
@@ -58,6 +58,16 @@ Run the tests:
 flutter test
 ```
 
+### iOS and macOS builds
+
+Requires Xcode (with the iOS platform installed) and [CocoaPods](https://cocoapods.org) (`brew install cocoapods`).
+
+```sh
+flutter build macos                  # build/macos/Build/Products/Release/Sudoku.app
+flutter run -d "iPhone 18 Pro"       # iOS Simulator (use `flutter devices` for names)
+flutter build ios                    # real devices; needs an Apple ID set up in Xcode
+```
+
 ### Android release builds
 
 ```sh
@@ -101,6 +111,7 @@ sudoku/
 - [x] Light and dark themes
 - [ ] Builds for iOS, Android, web, and desktop
   - [x] Android and web
-  - [ ] iOS and macOS
+  - [x] iOS (simulator) and macOS
+  - [ ] Publish to the App Store and Play Store
   - [ ] Windows and Linux
 - [x] Unit tests for validation, solver, and generator
