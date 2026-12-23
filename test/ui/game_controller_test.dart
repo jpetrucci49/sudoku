@@ -263,6 +263,152 @@ void main() {
     });
   });
 
+  group('undo and redo', () {
+    test('start with nothing to undo or redo', () {
+      expect(controller.canUndo, isFalse);
+      expect(controller.canRedo, isFalse);
+    });
+
+    test('undo reverts values and selects the changed cell', () {
+      controller.select(0, 2);
+      controller.enter(4);
+      controller.select(0, 3);
+      controller.enter(6);
+      controller.select(8, 0);
+
+      controller.undo();
+      expect(controller.board.valueAt(0, 3), 0);
+      expect(controller.selected, (row: 0, col: 3));
+
+      controller.undo();
+      expect(controller.board, puzzle);
+      expect(controller.canUndo, isFalse);
+    });
+
+    test('redo reapplies undone moves until a new move', () {
+      controller.select(0, 2);
+      controller.enter(4);
+      controller.enter(1);
+
+      controller.undo();
+      controller.undo();
+      controller.redo();
+      expect(controller.board.valueAt(0, 2), 4);
+      expect(controller.canRedo, isTrue);
+
+      controller.enter(2);
+      expect(controller.canRedo, isFalse);
+      controller.redo();
+      expect(controller.board.valueAt(0, 2), 2);
+    });
+
+    test('undo restores conflicts', () {
+      controller.select(0, 2);
+      controller.enter(3);
+      expect(controller.conflicts, isNotEmpty);
+
+      controller.undo();
+
+      expect(controller.conflicts, isEmpty);
+    });
+
+    test('undo covers erases, notes, and hints', () {
+      controller.select(0, 2);
+      controller.toggleNotesMode();
+      controller.enter(1);
+      controller.enter(2);
+      controller.erase();
+      controller.toggleNotesMode();
+      controller.hint();
+
+      controller.undo();
+      expect(controller.board.isEmptyAt(0, 2), isTrue);
+      expect(controller.hintsUsed, 1);
+      controller.undo();
+      expect(controller.pencilMarks.at(0, 2), [1, 2]);
+      controller.undo();
+      expect(controller.pencilMarks.at(0, 2), [1]);
+    });
+
+    test('undo brings back notes cleared by placing a value', () {
+      controller.select(0, 3);
+      controller.toggleNotesMode();
+      controller.enter(4);
+      controller.toggleNotesMode();
+      controller.select(0, 2);
+      controller.enter(4);
+      expect(controller.pencilMarks.at(0, 3), isEmpty);
+
+      controller.undo();
+
+      expect(controller.pencilMarks.at(0, 3), [4]);
+    });
+
+    test('does nothing while paused', () {
+      controller.select(0, 2);
+      controller.enter(4);
+      controller.pause();
+
+      expect(controller.canUndo, isFalse);
+      controller.undo();
+
+      expect(controller.board.valueAt(0, 2), 4);
+      controller.resume();
+      controller.pauseTimer();
+    });
+
+    test('newGame clears the history', () {
+      controller.select(0, 2);
+      controller.enter(4);
+
+      controller.newGame(Difficulty.easy);
+
+      expect(controller.canUndo, isFalse);
+      controller.pauseTimer();
+    });
+  });
+
+  group('mistakes', () {
+    test('counts values that differ from the solution', () {
+      controller.select(0, 2);
+      controller.enter(1);
+      controller.enter(4);
+      controller.enter(1);
+
+      expect(controller.mistakes, 2);
+    });
+
+    test('does not count erasing, notes, or hints', () {
+      controller.select(0, 2);
+      controller.toggleNotesMode();
+      controller.enter(1);
+      controller.toggleNotesMode();
+      controller.erase();
+      controller.hint();
+
+      expect(controller.mistakes, 0);
+    });
+
+    test('undo does not take a mistake back', () {
+      controller.select(0, 2);
+      controller.enter(1);
+
+      controller.undo();
+
+      expect(controller.mistakes, 1);
+    });
+
+    test('newGame resets the count', () {
+      controller.select(0, 2);
+      controller.enter(1);
+
+      controller.newGame(Difficulty.easy);
+
+      expect(controller.mistakes, 0);
+      controller.pauseTimer();
+    });
+  });
+
   group('pause', () {
     testWidgets('stops the timer until resumed', (tester) async {
       final controller = _controllerFor(puzzle);
@@ -425,6 +571,50 @@ void main() {
       expect(store.load()!.hintsUsed, 1);
     });
 
+    test('saves the mistake count', () {
+      final controller = savingController(puzzle);
+
+      controller.select(0, 2);
+      controller.enter(1);
+
+      expect(store.load()!.mistakes, 1);
+    });
+
+    testWidgets('records the first solve as the best time', (tester) async {
+      final controller = savingController(solution.withValue(0, 0, 0));
+      controller.startTimer();
+      await tester.pump(const Duration(seconds: 30));
+
+      controller.select(0, 0);
+      controller.enter(5);
+
+      expect(controller.isNewBest, isTrue);
+      expect(controller.bestTime, const Duration(seconds: 30));
+      expect(store.bestTime(Difficulty.easy), const Duration(seconds: 30));
+    });
+
+    test('keeps a faster best time', () async {
+      await store.saveBestTime(Difficulty.easy, Duration.zero);
+      final controller = savingController(solution.withValue(0, 0, 0));
+      controller.select(0, 0);
+
+      controller.enter(5);
+
+      expect(controller.isWon, isTrue);
+      expect(controller.isNewBest, isFalse);
+      expect(controller.bestTime, Duration.zero);
+    });
+
+    test('does not record a solve that used hints', () {
+      final controller = savingController(solution.withValue(0, 0, 0));
+
+      controller.hint();
+
+      expect(controller.isWon, isTrue);
+      expect(controller.isNewBest, isFalse);
+      expect(store.bestTime(Difficulty.easy), isNull);
+    });
+
     testWidgets('saves the elapsed time when the timer pauses', (tester) async {
       final controller = savingController(puzzle);
 
@@ -470,6 +660,7 @@ void main() {
         board: puzzle.withValue(0, 2, 3),
         elapsed: const Duration(minutes: 2),
         hintsUsed: 3,
+        mistakes: 2,
         pencilMarks: const PencilMarks.empty().toggled(0, 3, 6),
       );
 
@@ -480,6 +671,7 @@ void main() {
       expect(controller.puzzle.difficulty, Difficulty.medium);
       expect(controller.elapsed.value, const Duration(minutes: 2));
       expect(controller.hintsUsed, 3);
+      expect(controller.mistakes, 2);
       expect(controller.pencilMarks.at(0, 3), [6]);
       expect(controller.conflicts, {(row: 0, col: 1), (row: 0, col: 2)});
       expect(controller.hasProgress, isTrue);

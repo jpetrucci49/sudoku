@@ -144,7 +144,7 @@ void main() {
     await tester.tap(_cell(0, 2));
     await tester.tap(find.byKey(const ValueKey('pad-notes')));
     await tester.pump();
-    expect(find.text('Notes on'), findsOneWidget);
+    expect(controller.notesMode, isTrue);
 
     await tester.tap(find.byKey(const ValueKey('pad-1')));
     await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
@@ -155,7 +155,7 @@ void main() {
 
     await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
     await tester.pump();
-    expect(find.text('Notes'), findsOneWidget);
+    expect(controller.notesMode, isFalse);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.digit4);
     await tester.pump();
@@ -206,6 +206,129 @@ void main() {
     await tester.pump();
 
     expect(find.text('Time: 0:00 · Hints: 1'), findsOneWidget);
+    expect(
+      find.text('Solve without hints to set a best time.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the undo and redo buttons revert and reapply moves', (
+    tester,
+  ) async {
+    await _pumpGame(tester, puzzle);
+    TextButton button(String key) => tester.widget<TextButton>(
+      find.descendant(
+        of: find.byKey(ValueKey(key)),
+        matching: find.byType(TextButton),
+      ),
+    );
+    expect(button('pad-undo').onPressed, isNull);
+
+    await tester.tap(_cell(0, 2));
+    await tester.tap(find.byKey(const ValueKey('pad-4')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('pad-undo')));
+    await tester.pump();
+    expect(_cellText(0, 2, '4'), findsNothing);
+    expect(button('pad-undo').onPressed, isNull);
+
+    await tester.tap(find.byKey(const ValueKey('pad-redo')));
+    await tester.pump();
+    expect(_cellText(0, 2, '4'), findsOneWidget);
+  });
+
+  testWidgets('Ctrl/Cmd+Z undoes and Shift+Ctrl/Cmd+Z redoes', (tester) async {
+    final controller = await _pumpGame(tester, puzzle);
+    await tester.tap(_cell(0, 2));
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit4);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    expect(controller.board.valueAt(0, 2), 0);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    expect(controller.board.valueAt(0, 2), 4);
+  });
+
+  testWidgets('shortcuts with Ctrl/Cmd do not enter digits or hints', (
+    tester,
+  ) async {
+    final controller = await _pumpGame(tester, puzzle);
+    await tester.tap(_cell(0, 2));
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit4);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyH);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+
+    expect(controller.board, puzzle);
+    expect(controller.hintsUsed, 0);
+  });
+
+  testWidgets('shows the mistake count', (tester) async {
+    await _pumpGame(tester, puzzle);
+    expect(find.text('Mistakes: 0'), findsOneWidget);
+
+    await tester.tap(_cell(0, 2));
+    await tester.tap(find.byKey(const ValueKey('pad-1')));
+    await tester.pump();
+
+    expect(find.text('Mistakes: 1'), findsOneWidget);
+  });
+
+  testWidgets('the win message shows a new best time', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = GameStore(await SharedPreferences.getInstance());
+    final controller = GameController.withPuzzle(
+      Puzzle(
+        givens: solution.withValue(0, 0, 0),
+        solution: solution,
+        difficulty: Difficulty.easy,
+      ),
+      store: store,
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      SudokuApp(home: GameScreen(controller: controller)),
+    );
+
+    await tester.tap(_cell(0, 0));
+    await tester.tap(find.byKey(const ValueKey('pad-1')));
+    await tester.tap(find.byKey(const ValueKey('pad-5')));
+    await tester.pump();
+
+    expect(find.text('Time: 0:00 · Mistakes: 1'), findsOneWidget);
+    expect(find.text('New best time!'), findsOneWidget);
+  });
+
+  testWidgets('the win message shows the best time to beat', (tester) async {
+    SharedPreferences.setMockInitialValues({'best_time_easy': 0});
+    final store = GameStore(await SharedPreferences.getInstance());
+    final controller = GameController.withPuzzle(
+      Puzzle(
+        givens: solution.withValue(0, 0, 0),
+        solution: solution,
+        difficulty: Difficulty.easy,
+      ),
+      store: store,
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      SudokuApp(home: GameScreen(controller: controller)),
+    );
+    await tester.pump(const Duration(seconds: 3));
+
+    await tester.tap(_cell(0, 0));
+    await tester.tap(find.byKey(const ValueKey('pad-5')));
+    await tester.pump();
+
+    expect(find.text('Best: 0:00'), findsOneWidget);
+    expect(find.text('New best time!'), findsNothing);
   });
 
   testWidgets('shows the elapsed time counting up', (tester) async {

@@ -11,7 +11,8 @@ import '../storage/game_store.dart';
 /// moves.
 ///
 /// When given a [GameStore], the game is saved after every change and cleared
-/// once solved.
+/// once solved, and solves without hints are checked against the best time.
+/// The undo history lasts only as long as the controller.
 class GameController extends ChangeNotifier {
   GameController({
     Difficulty difficulty = Difficulty.easy,
@@ -34,6 +35,7 @@ class GameController extends ChangeNotifier {
     _isWon = isSolved(_board);
     _elapsed.value = saved.elapsed;
     _hintsUsed = saved.hintsUsed;
+    _mistakes = saved.mistakes;
     _pencilMarks = saved.pencilMarks;
   }
 
@@ -47,9 +49,13 @@ class GameController extends ChangeNotifier {
   Set<Cell> _conflicts = const {};
   bool _isWon = false;
   int _hintsUsed = 0;
+  int _mistakes = 0;
+  bool _isNewBest = false;
   PencilMarks _pencilMarks = const PencilMarks.empty();
   bool _notesMode = false;
   bool _isPaused = false;
+  final _undoStack = <_Snapshot>[];
+  final _redoStack = <_Snapshot>[];
   final _elapsed = ValueNotifier(Duration.zero);
   Timer? _ticker;
 
@@ -70,6 +76,21 @@ class GameController extends ChangeNotifier {
   bool get isPaused => _isPaused;
 
   int get hintsUsed => _hintsUsed;
+
+  /// Values entered that didn't match the solution. Undoing a mistake doesn't
+  /// take it back.
+  int get mistakes => _mistakes;
+
+  /// The fastest solve recorded for this puzzle's difficulty, including this
+  /// one once it's solved, or `null` if there is none or no store.
+  Duration? get bestTime => _store?.bestTime(_puzzle.difficulty);
+
+  /// Whether solving this puzzle set a new best time.
+  bool get isNewBest => _isNewBest;
+
+  bool get canUndo => !_isLocked && _undoStack.isNotEmpty;
+
+  bool get canRedo => !_isLocked && _redoStack.isNotEmpty;
 
   PencilMarks get pencilMarks => _pencilMarks;
 
@@ -93,6 +114,7 @@ class GameController extends ChangeNotifier {
     board: _board,
     elapsed: _elapsed.value,
     hintsUsed: _hintsUsed,
+    mistakes: _mistakes,
     pencilMarks: _pencilMarks,
   );
 
@@ -190,9 +212,9 @@ class GameController extends ChangeNotifier {
       return;
     }
     if (_isLocked || _pencilMarks.at(cell.row, cell.col).isEmpty) return;
+    _recordMove(cell);
     _pencilMarks = _pencilMarks.cleared(cell.row, cell.col);
-    _persist();
-    notifyListeners();
+    _afterMove();
   }
 
   /// Fills one cell from the solution and selects it. Uses the selected cell
@@ -206,6 +228,18 @@ class GameController extends ChangeNotifier {
     _placeInSelected(_puzzle.solution.valueAt(cell.row, cell.col));
   }
 
+  /// Reverts the last value, erase, note, or hint and selects its cell.
+  void undo() {
+    if (!canUndo) return;
+    _restore(_undoStack.removeLast(), saveTo: _redoStack);
+  }
+
+  /// Reapplies the last undone move.
+  void redo() {
+    if (!canRedo) return;
+    _restore(_redoStack.removeLast(), saveTo: _undoStack);
+  }
+
   /// Whether moves are currently ignored.
   bool get _isLocked => _isWon || _isPaused;
 
@@ -214,18 +248,13 @@ class GameController extends ChangeNotifier {
     if (cell == null || _isLocked || isGiven(cell.row, cell.col)) return;
     if (_board.valueAt(cell.row, cell.col) == value) return;
 
+    _recordMove(cell);
     _board = _board.withValue(cell.row, cell.col, value);
     if (value != Board.emptyCell) {
       _pencilMarks = _pencilMarks.placed(cell.row, cell.col, value);
+      if (value != _puzzle.solution.valueAt(cell.row, cell.col)) _mistakes++;
     }
-    _conflicts = findConflicts(_board);
-    _isWon = isSolved(_board);
-    if (_isWon) {
-      _ticker?.cancel();
-      _ticker = null;
-    }
-    _persist();
-    notifyListeners();
+    _afterMove();
   }
 
   void _toggleNoteInSelected(int digit) {
@@ -233,9 +262,44 @@ class GameController extends ChangeNotifier {
     if (cell == null || _isLocked || !_board.isEmptyAt(cell.row, cell.col)) {
       return;
     }
+    _recordMove(cell);
     _pencilMarks = _pencilMarks.toggled(cell.row, cell.col, digit);
+    _afterMove();
+  }
+
+  /// Saves the state before a move on [cell] so it can be undone.
+  void _recordMove(Cell cell) {
+    _undoStack.add((board: _board, pencilMarks: _pencilMarks, cell: cell));
+    _redoStack.clear();
+  }
+
+  void _restore(_Snapshot snapshot, {required List<_Snapshot> saveTo}) {
+    saveTo.add((board: _board, pencilMarks: _pencilMarks, cell: snapshot.cell));
+    _board = snapshot.board;
+    _pencilMarks = snapshot.pencilMarks;
+    _selected = snapshot.cell;
+    _afterMove();
+  }
+
+  void _afterMove() {
+    _conflicts = findConflicts(_board);
+    _isWon = isSolved(_board);
+    if (_isWon) {
+      _ticker?.cancel();
+      _ticker = null;
+      _recordBestTime();
+    }
     _persist();
     notifyListeners();
+  }
+
+  void _recordBestTime() {
+    final store = _store;
+    if (store == null || _hintsUsed > 0) return;
+    final best = store.bestTime(_puzzle.difficulty);
+    if (best != null && best <= _elapsed.value) return;
+    _isNewBest = true;
+    unawaited(store.saveBestTime(_puzzle.difficulty, _elapsed.value));
   }
 
   void _persist() {
@@ -252,7 +316,11 @@ class GameController extends ChangeNotifier {
     _isWon = false;
     _isPaused = false;
     _hintsUsed = 0;
+    _mistakes = 0;
+    _isNewBest = false;
     _pencilMarks = const PencilMarks.empty();
+    _undoStack.clear();
+    _redoStack.clear();
     _elapsed.value = Duration.zero;
   }
 
@@ -263,3 +331,6 @@ class GameController extends ChangeNotifier {
     super.dispose();
   }
 }
+
+/// The board and notes before a move, and the cell the move changed.
+typedef _Snapshot = ({Board board, PencilMarks pencilMarks, Cell cell});

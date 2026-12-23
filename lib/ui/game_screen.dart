@@ -105,6 +105,20 @@ class _GameScreenState extends State<GameScreen> {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
 
+    // Cmd on Apple platforms, Ctrl elsewhere; accept either everywhere.
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isMetaPressed || keyboard.isControlPressed) {
+      if (key == LogicalKeyboardKey.keyZ) {
+        keyboard.isShiftPressed ? _controller.redo() : _controller.undo();
+      } else if (key == LogicalKeyboardKey.keyY) {
+        _controller.redo();
+      } else {
+        // Leave other shortcuts, like Cmd+H, to the system.
+        return KeyEventResult.ignored;
+      }
+      return KeyEventResult.handled;
+    }
+
     final digitIndex = max(
       _digitRowKeys.indexOf(key),
       _numpadKeys.indexOf(key),
@@ -211,9 +225,25 @@ class _GameScreenState extends State<GameScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                _difficultyLabel(_controller.puzzle.difficulty),
-                                style: textTheme.titleMedium,
+                              Flexible(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _difficultyLabel(
+                                        _controller.puzzle.difficulty,
+                                      ),
+                                      style: textTheme.titleMedium,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    Text(
+                                      'Mistakes: ${_controller.mistakes}',
+                                      key: const ValueKey('mistakes'),
+                                      style: textTheme.bodySmall,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
                               ),
                               Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -249,7 +279,10 @@ class _GameScreenState extends State<GameScreen> {
                           if (_controller.isWon)
                             _SolvedMessage(
                               time: _controller.elapsed.value,
+                              mistakes: _controller.mistakes,
                               hintsUsed: _controller.hintsUsed,
+                              bestTime: _controller.bestTime,
+                              isNewBest: _controller.isNewBest,
                               onPlayAgain: () =>
                                   _newGame(_controller.puzzle.difficulty),
                             )
@@ -258,6 +291,12 @@ class _GameScreenState extends State<GameScreen> {
                               enabled: !_controller.isPaused,
                               notesMode: _controller.notesMode,
                               onNumber: _controller.enter,
+                              onUndo: _controller.canUndo
+                                  ? _controller.undo
+                                  : null,
+                              onRedo: _controller.canRedo
+                                  ? _controller.redo
+                                  : null,
                               onToggleNotes: _controller.toggleNotesMode,
                               onErase: _controller.erase,
                               onHint: _controller.hint,
@@ -342,17 +381,25 @@ class _ElapsedTime extends StatelessWidget {
 class _SolvedMessage extends StatelessWidget {
   const _SolvedMessage({
     required this.time,
+    required this.mistakes,
     required this.hintsUsed,
+    required this.bestTime,
+    required this.isNewBest,
     required this.onPlayAgain,
   });
 
   final Duration time;
+  final int mistakes;
   final int hintsUsed;
+  final Duration? bestTime;
+  final bool isNewBest;
   final VoidCallback onPlayAgain;
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+    final bestTime = this.bestTime;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -361,10 +408,25 @@ class _SolvedMessage extends StatelessWidget {
         Text(
           [
             'Time: ${formatElapsed(time)}',
+            if (mistakes > 0) 'Mistakes: $mistakes',
             if (hintsUsed > 0) 'Hints: $hintsUsed',
           ].join(' · '),
           style: textTheme.bodyLarge,
         ),
+        if (isNewBest)
+          Text(
+            'New best time!',
+            style: textTheme.titleSmall?.copyWith(
+              color: theme.colorScheme.primary,
+            ),
+          )
+        else if (bestTime != null)
+          Text('Best: ${formatElapsed(bestTime)}', style: textTheme.bodyMedium),
+        if (hintsUsed > 0)
+          Text(
+            'Solve without hints to set a best time.',
+            style: textTheme.bodySmall,
+          ),
         const SizedBox(height: 12),
         FilledButton(onPressed: onPlayAgain, child: const Text('Play again')),
       ],

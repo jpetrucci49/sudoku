@@ -13,6 +13,7 @@ void main() {
     board: puzzle.withValue(0, 2, 4),
     elapsed: const Duration(minutes: 3, seconds: 7),
     hintsUsed: 2,
+    mistakes: 1,
     pencilMarks: const PencilMarks.empty().toggled(0, 3, 2).toggled(0, 3, 6),
   );
 
@@ -27,6 +28,7 @@ void main() {
     expect(restored.board, saved.board);
     expect(restored.elapsed, saved.elapsed);
     expect(restored.hintsUsed, 2);
+    expect(restored.mistakes, 1);
     expect(restored.pencilMarks, saved.pencilMarks);
   });
 
@@ -43,21 +45,28 @@ void main() {
     );
   });
 
-  test('treats a missing hint count as zero', () {
-    final restored = SavedGame.fromJson(json()..remove('hintsUsed'));
+  test('treats missing hint and mistake counts as zero', () {
+    final restored = SavedGame.fromJson(
+      json()
+        ..remove('hintsUsed')
+        ..remove('mistakes'),
+    );
 
     expect(restored.hintsUsed, 0);
+    expect(restored.mistakes, 0);
   });
 
-  test('rejects an invalid hint count', () {
-    expect(
-      () => SavedGame.fromJson({...json(), 'hintsUsed': -1}),
-      throwsFormatException,
-    );
-    expect(
-      () => SavedGame.fromJson({...json(), 'hintsUsed': '2'}),
-      throwsFormatException,
-    );
+  test('rejects invalid hint and mistake counts', () {
+    for (final key in ['hintsUsed', 'mistakes']) {
+      expect(
+        () => SavedGame.fromJson({...json(), key: -1}),
+        throwsFormatException,
+      );
+      expect(
+        () => SavedGame.fromJson({...json(), key: '2'}),
+        throwsFormatException,
+      );
+    }
   });
 
   test('rejects an unsupported version', () {

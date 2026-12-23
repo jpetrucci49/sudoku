@@ -2,14 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../game/game.dart';
 
-/// Buttons for entering 1-9, notes mode, erasing, and hints, for touch and
-/// mouse input.
+/// Buttons for entering 1-9, undo and redo, erasing, notes mode, and hints,
+/// for touch and mouse input.
 class NumberPad extends StatelessWidget {
   const NumberPad({
     super.key,
     this.enabled = true,
     required this.notesMode,
     required this.onNumber,
+    this.onUndo,
+    this.onRedo,
     required this.onToggleNotes,
     required this.onErase,
     required this.onHint,
@@ -19,6 +21,12 @@ class NumberPad extends StatelessWidget {
   final bool enabled;
   final bool notesMode;
   final ValueChanged<int> onNumber;
+
+  /// Null when there is nothing to undo, which disables the button.
+  final VoidCallback? onUndo;
+
+  /// Null when there is nothing to redo, which disables the button.
+  final VoidCallback? onRedo;
   final VoidCallback onToggleNotes;
   final VoidCallback onErase;
   final VoidCallback onHint;
@@ -56,11 +64,18 @@ class NumberPad extends StatelessWidget {
           children: [
             Expanded(
               child: _ActionButton(
-                key: const ValueKey('pad-notes'),
-                icon: notesMode ? Icons.edit : Icons.edit_outlined,
-                label: notesMode ? 'Notes on' : 'Notes',
-                selected: notesMode,
-                onPressed: enabled ? onToggleNotes : null,
+                key: const ValueKey('pad-undo'),
+                icon: Icons.undo,
+                label: 'Undo',
+                onPressed: enabled ? onUndo : null,
+              ),
+            ),
+            Expanded(
+              child: _ActionButton(
+                key: const ValueKey('pad-redo'),
+                icon: Icons.redo,
+                label: 'Redo',
+                onPressed: enabled ? onRedo : null,
               ),
             ),
             Expanded(
@@ -69,6 +84,15 @@ class NumberPad extends StatelessWidget {
                 icon: Icons.backspace_outlined,
                 label: 'Erase',
                 onPressed: enabled ? onErase : null,
+              ),
+            ),
+            Expanded(
+              child: _ActionButton(
+                key: const ValueKey('pad-notes'),
+                icon: notesMode ? Icons.edit : Icons.edit_outlined,
+                label: 'Notes',
+                selected: notesMode,
+                onPressed: enabled ? onToggleNotes : null,
               ),
             ),
             Expanded(

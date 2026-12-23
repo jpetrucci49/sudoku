@@ -9,6 +9,7 @@ class SavedGame {
     required this.board,
     required this.elapsed,
     this.hintsUsed = 0,
+    this.mistakes = 0,
     this.pencilMarks = const PencilMarks.empty(),
   });
 
@@ -25,11 +26,9 @@ class SavedGame {
           'elapsedSeconds': final int elapsedSeconds,
         }
         when elapsedSeconds >= 0) {
-      // Saves from before hints existed have no count.
-      final hintsUsed = json['hintsUsed'] ?? 0;
-      if (hintsUsed is! int || hintsUsed < 0) {
-        throw const FormatException('Invalid hint count');
-      }
+      // Saves from before these counts existed don't have them.
+      final hintsUsed = _optionalCount(json, 'hintsUsed');
+      final mistakes = _optionalCount(json, 'mistakes');
       final difficulty = Difficulty.values.asNameMap()[difficultyName];
       if (difficulty == null) {
         throw FormatException('Unknown difficulty "$difficultyName"');
@@ -51,12 +50,21 @@ class SavedGame {
         board: board,
         elapsed: Duration(seconds: elapsedSeconds),
         hintsUsed: hintsUsed,
+        mistakes: mistakes,
         pencilMarks: json.containsKey('pencilMarks')
             ? PencilMarks.fromJson(json['pencilMarks'])
             : const PencilMarks.empty(),
       );
     }
     throw const FormatException('Invalid saved game');
+  }
+
+  static int _optionalCount(Map<String, Object?> json, String key) {
+    final count = json[key] ?? 0;
+    if (count is! int || count < 0) {
+      throw FormatException('Invalid $key');
+    }
+    return count;
   }
 
   static const _version = 1;
@@ -70,6 +78,9 @@ class SavedGame {
 
   final int hintsUsed;
 
+  /// Values entered that didn't match the solution.
+  final int mistakes;
+
   final PencilMarks pencilMarks;
 
   Map<String, Object?> toJson() => {
@@ -80,6 +91,7 @@ class SavedGame {
     'board': board.toString(),
     'elapsedSeconds': elapsed.inSeconds,
     'hintsUsed': hintsUsed,
+    'mistakes': mistakes,
     'pencilMarks': pencilMarks.toJson(),
   };
 }

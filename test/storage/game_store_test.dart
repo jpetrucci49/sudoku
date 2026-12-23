@@ -47,6 +47,25 @@ void main() {
     expect(store.load(), isNull);
   });
 
+  test('keeps a best time for each difficulty', () async {
+    final store = await _storeWith({});
+    expect(store.bestTime(Difficulty.easy), isNull);
+
+    await store.saveBestTime(Difficulty.easy, const Duration(seconds: 95));
+
+    expect(store.bestTime(Difficulty.easy), const Duration(seconds: 95));
+    expect(store.bestTime(Difficulty.hard), isNull);
+  });
+
+  test('best times survive clearing the saved game', () async {
+    final store = await _storeWith({});
+    await store.saveBestTime(Difficulty.medium, const Duration(minutes: 4));
+
+    await store.clear();
+
+    expect(store.bestTime(Difficulty.medium), const Duration(minutes: 4));
+  });
+
   test('load ignores data it cannot read', () async {
     expect((await _storeWith({'saved_game': 'not json'})).load(), isNull);
     expect((await _storeWith({'saved_game': '[1, 2]'})).load(), isNull);
