@@ -59,6 +59,18 @@ Run the tests:
 flutter test
 ```
 
+### App icon and launch screen
+
+The icon is drawn by a script, so it stays sharp at every size. After changing it, regenerate the files for each platform:
+
+```sh
+python3 tool/generate_icons.py           # needs Pillow (pip install pillow)
+dart run flutter_launcher_icons          # config: flutter_launcher_icons.yaml
+dart run flutter_native_splash:create    # config: flutter_native_splash.yaml
+```
+
+Then review the diff. `flutter_launcher_icons` sets `ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = AppIcon` in `ios/Runner.xcodeproj/project.pbxproj` (it should stay `YES`), and `flutter_native_splash` re-indents `ios/Runner/Info.plist`. Revert both.
+
 ### iOS and macOS builds
 
 Requires Xcode (with the iOS platform installed) and [CocoaPods](https://cocoapods.org) (`brew install cocoapods`).
@@ -88,6 +100,8 @@ keytool -genkey -v -keystore ~/upload-keystore.jks -keyalg RSA -keysize 2048 -va
 sudoku/
 ├── lib/          # App source (Dart)
 ├── test/         # Unit and widget tests
+├── assets/icon/  # App icon and launch screen images
+├── tool/         # Scripts, such as the icon generator
 ├── android/      # Platform runners
 ├── ios/
 ├── linux/

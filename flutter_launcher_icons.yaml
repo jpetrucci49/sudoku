@@ -1,0 +1,25 @@
+# App icons for every platform, generated from assets/icon/ (drawn by
+# tool/generate_icons.py). Regenerate with: dart run flutter_launcher_icons
+flutter_launcher_icons:
+  image_path: "assets/icon/icon.png"
+
+  android: true
+  adaptive_icon_background: "#3C4CAC"
+  adaptive_icon_foreground: "assets/icon/icon_foreground.png"
+
+  ios: true
+  remove_alpha_ios: true
+
+  web:
+    generate: true
+    background_color: "#3C4CAC"
+    theme_color: "#3C4CAC"
+
+  macos:
+    generate: true
+    image_path: "assets/icon/icon_desktop.png"
+
+  windows:
+    generate: true
+    image_path: "assets/icon/icon_desktop.png"
+    icon_size: 256

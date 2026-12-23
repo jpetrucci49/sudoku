@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'storage/game_store.dart';
@@ -7,7 +8,10 @@ import 'ui/game_screen.dart';
 import 'ui/settings.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  final binding = WidgetsFlutterBinding.ensureInitialized();
+  // Keep the launch screen up while saved data loads. On web it stays in the
+  // page until removed explicitly.
+  FlutterNativeSplash.preserve(widgetsBinding: binding);
   final prefs = await SharedPreferences.getInstance();
   runApp(
     SudokuApp(
@@ -15,6 +19,7 @@ Future<void> main() async {
       settings: SettingsController(store: SettingsStore(prefs)),
     ),
   );
+  FlutterNativeSplash.remove();
 }
 
 class SudokuApp extends StatefulWidget {

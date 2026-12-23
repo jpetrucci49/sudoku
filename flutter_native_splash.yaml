@@ -1,0 +1,9 @@
+# Launch screens shown before the first frame. Regenerate with:
+# dart run flutter_native_splash:create
+flutter_native_splash:
+  color: "#3C4CAC"
+  image: assets/icon/splash.png
+
+  android_12:
+    color: "#3C4CAC"
+    image: assets/icon/splash_android12.png
