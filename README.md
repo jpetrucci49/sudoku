@@ -8,8 +8,8 @@
 ![Flutter](https://img.shields.io/badge/Flutter-02569B?logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-0175C2?logo=dart&logoColor=white)
 ![iOS](https://img.shields.io/badge/iOS-planned-lightgrey?logo=apple&logoColor=white)
-![Android](https://img.shields.io/badge/Android-planned-lightgrey?logo=android&logoColor=white)
-![Web](https://img.shields.io/badge/Web-planned-lightgrey?logo=googlechrome&logoColor=white)
+![Android](https://img.shields.io/badge/Android-working-brightgreen?logo=android&logoColor=white)
+![Web](https://img.shields.io/badge/Web-working-brightgreen?logo=googlechrome&logoColor=white)
 ![Desktop](https://img.shields.io/badge/Desktop-planned-lightgrey?logo=windowsterminal&logoColor=white)
 
 </div>
@@ -58,6 +58,19 @@ Run the tests:
 flutter test
 ```
 
+### Android release builds
+
+```sh
+flutter build apk          # build/app/outputs/flutter-apk/app-release.apk
+flutter build appbundle    # .aab for the Play Store
+```
+
+Release builds are signed with the debug key unless `android/key.properties` exists. To sign with your own key, create an upload keystore and copy [`android/key.properties.example`](android/key.properties.example) to `android/key.properties` with its details. Both files stay out of git.
+
+```sh
+keytool -genkey -v -keystore ~/upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+```
+
 ## Project structure
 
 ```text
@@ -87,4 +100,7 @@ sudoku/
 - [ ] Sync progress across devices
 - [x] Light and dark themes
 - [ ] Builds for iOS, Android, web, and desktop
+  - [x] Android and web
+  - [ ] iOS and macOS
+  - [ ] Windows and Linux
 - [x] Unit tests for validation, solver, and generator
